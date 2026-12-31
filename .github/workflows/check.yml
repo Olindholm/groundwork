@@ -57,6 +57,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
-      - run: tests/test_release.sh
-      - run: tests/test_backport.sh
-      - run: shellcheck github-settings.sh tests/*.sh
+      - run: tests/template/scripts/test_release.sh
+      - run: tests/template/scripts/test_backport.sh
+      - run: tests/template/scripts/test_github_settings.sh
+      - run: shellcheck template/.github/scripts/*.sh tests/template/scripts/*.sh

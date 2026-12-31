@@ -32,12 +32,15 @@ uvx copier copy -x /src -x /tests -x README.md -x pyproject.toml \
 
 ### Settings on GitHub
 
-Copier only creates files. Apply the settings on GitHub, such as how pull requests are merged, with
-the script in this repository. Run it again whenever it has changed:
+Copier only creates files. Once the project is on GitHub, apply the settings there, such as how pull
+requests are merged, with the script that the project got. It needs the
+[GitHub CLI](https://cli.github.com), signed in as an administrator of the repository:
 
 ```sh
-./github-settings.sh OWNER/REPOSITORY python # or generic
+.github/scripts/github-settings.sh
 ```
+
+Run it again if an update changes the script.
 
 A Python package must also be [added to PyPI](https://docs.pypi.org/trusted-publishers/) before its
 first release, as a trusted publisher with the workflow `python-1-release.yml` and the environment

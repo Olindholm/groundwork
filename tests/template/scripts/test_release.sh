@@ -2,7 +2,7 @@
 # Tests what release.sh decides, in a temporary repository. Needs jq, and pipx or GIT_CLIFF.
 set -euo pipefail
 
-template=$(cd "$(dirname "$0")/../template" && pwd)
+template=$(cd "$(dirname "$0")/../../../template" && pwd)
 repo=$(mktemp -d)
 trap 'rm -rf "$repo"' EXIT
 cd "$repo"
