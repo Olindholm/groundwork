@@ -1,17 +1,17 @@
 #!/usr/bin/env bash
-# Applies the GitHub settings that a project needs, which Copier can't. Safe to run again.
-#
-#   ./github-settings.sh OWNER/REPOSITORY generic|python
+# Applies the settings on GitHub that this repository needs, which Copier can't. Safe to run again.
 #
 # Needs gh, signed in as an administrator of the repository. Other rulesets are left as they are.
 set -euo pipefail
 
-if [ $# != 2 ] || [[ ! $2 =~ ^(generic|python)$ ]]; then
-  echo "Usage: $0 OWNER/REPOSITORY generic|python" >&2
-  exit 2
+cd "$(dirname "$0")/../.."
+type=$(sed -n 's/^type: *//p' .copier-answers.yml)
+if [[ ! $type =~ ^(generic|python)$ ]]; then
+  echo "Unknown type of project in .copier-answers.yml: '$type'" >&2
+  exit 1
 fi
-repo=$1
-type=$2
+repo=$(gh repo view --json nameWithOwner --jq .nameWithOwner)
+echo "Applying settings for a $type project to $repo"
 package=$([ "$type" = python ] && echo true || echo false)
 
 # Creates or replaces the ruleset with the name in the JSON on stdin.

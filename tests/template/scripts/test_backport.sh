@@ -2,7 +2,7 @@
 # Tests what backport.sh pushes, in temporary repositories and with a fake gh. Needs jq.
 set -euo pipefail
 
-script=$(cd "$(dirname "$0")/../template/.github/scripts" && pwd)/backport.sh
+script=$(cd "$(dirname "$0")/../../../template/.github/scripts" && pwd)/backport.sh
 dir=$(mktemp -d)
 trap 'rm -rf "$dir"' EXIT
 export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_SYSTEM=/dev/null
