@@ -1,0 +1,8 @@
+toml-version = "v1.0.0"
+
+[format.rules]
+line-width = 100
+
+# Schemas are downloaded, and keys sorted by them, so the result could change by itself.
+[schema]
+enabled = false

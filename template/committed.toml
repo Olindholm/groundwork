@@ -1,0 +1,7 @@
+subject_length = 72
+line_length = 72
+subject_capitalized = true
+no_fixup = false
+# Only recognizes lowercase words, so "Added" still passes. Reported as a bug:
+# https://github.com/crate-ci/committed/issues/535
+imperative_subject = true

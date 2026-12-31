@@ -37,8 +37,6 @@ docs:
 
 _exclude:
   # Python only
-  - "[% if type != 'python' %]ruff.toml[% endif %]"
-  - "[% if type != 'python' %]mypy.ini[% endif %]"
   - "[% if type != 'python' %]pyproject.toml[% endif %]"
   - "[% if type != 'python' %]python-0-check.yml[% endif %]"
   - "[% if type == 'python' %]check.yml[% endif %]"

@@ -1,12 +1,22 @@
-.venv
-[%- if type == 'python' %]
+# General
+*.log
+
+# Agents
+.claude/settings.local.json
+
+# Secrets
+.env
+*.key
+*.pem
 
 # Python
+.venv
 __pycache__
 *.egg-info
 .pytest_cache
 .ruff_cache
 .mypy_cache
+[%- if type == 'python' %]
 build/
 dist/
 [%- endif %]
