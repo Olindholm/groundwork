@@ -1,5 +1,11 @@
 .venv
-[%- if type == 'python' %]
+*.log
+.claude/settings.local.json
+
+# Secrets
+.env
+*.key
+*.pem
 
 # Python
 __pycache__
@@ -7,6 +13,7 @@ __pycache__
 .pytest_cache
 .ruff_cache
 .mypy_cache
+[%- if type == 'python' %]
 build/
 dist/
 [%- endif %]

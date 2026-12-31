@@ -1,3 +1,7 @@
+# Installs the hook for commit messages too.
+default_install_hook_types: [pre-commit, commit-msg]
+default_stages: [pre-commit]
+
 repos:
   - repo: https://github.com/pre-commit/pre-commit-hooks
     rev: v6.0.0
@@ -12,17 +16,56 @@ repos:
         args: [--fix=lf]
       - id: trailing-whitespace
 
+  # Prettier has no maintained repository for pre-commit.
+  - repo: local
+    hooks:
+      - id: prettier
+        name: prettier
+        language: node
+        entry: prettier --write --ignore-unknown
+        additional_dependencies: ["prettier@3.10.3"]
+        types_or: [markdown, yaml, json]
+        exclude: ^(LICENSE\.md|\.copier-answers\.yml)$
+
+  - repo: https://github.com/tombi-toml/tombi-pre-commit
+    rev: v1.12.11
+    hooks:
+      - id: tombi-format
+        exclude: (^|/)uv\.lock$ # Written by uv, in its own format.
+
   - repo: https://github.com/DavidAnson/markdownlint-cli2
     rev: v0.25.0
     hooks:
       - id: markdownlint-cli2
+        args: [--config, links.markdownlint-cli2.yaml]
+        additional_dependencies: ["markdownlint-rule-relative-links@5.1.4"]
         exclude: ^LICENSE\.md$
-[%- if type == 'python' %]
 
   - repo: https://github.com/astral-sh/ruff-pre-commit
-    rev: v0.14.4
+    rev: v0.17.8
     hooks:
       - id: ruff-check
         args: [--fix]
       - id: ruff-format
-[%- endif %]
+
+  - repo: https://github.com/shellcheck-py/shellcheck-py
+    rev: v0.11.0.1 # Newer versions need Python 3.11.
+    hooks:
+      - id: shellcheck
+
+  - repo: https://github.com/gitleaks/gitleaks
+    rev: v8.30.1
+    hooks:
+      - id: gitleaks
+        name: gitleaks (staged changes)
+      # Nothing is staged in CI, so this checks all commits instead.
+      - id: gitleaks
+        alias: gitleaks-history
+        name: gitleaks (history)
+        entry: gitleaks git --redact --no-banner
+        always_run: true
+
+  - repo: https://github.com/crate-ci/committed
+    rev: v1.1.12
+    hooks:
+      - id: committed

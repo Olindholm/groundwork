@@ -1,0 +1,6 @@
+subject_length = 72
+line_length = 72
+subject_capitalized = true
+no_fixup = false
+# Doesn't catch wording such as "Added".
+imperative_subject = false

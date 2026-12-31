@@ -14,4 +14,6 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0 # Gitleaks checks all commits.
       - run: pipx run pre-commit run --all-files --show-diff-on-failure

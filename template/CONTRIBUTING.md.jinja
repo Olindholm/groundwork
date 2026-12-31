@@ -3,8 +3,8 @@
 
 ## Install locally
 
-Install in edit mode, with dev dependencies using your python package manager of choice.
-E.g. [pip](https://pip.pypa.io/en/stable/installation/) or [uv](https://docs.astral.sh/uv/).
+Install in edit mode, with dev dependencies using your python package manager of choice. E.g.
+[pip](https://pip.pypa.io/en/stable/installation/) or [uv](https://docs.astral.sh/uv/).
 
 ```sh
 uv pip install -e .[dev]
@@ -13,8 +13,8 @@ uv pip install -e .[dev]
 
 ## Checks
 
-Formatting and linting run with [pre-commit](https://pre-commit.com), locally and in CI.
-Install it once to run them on every commit:
+Formatting and linting run with [pre-commit](https://pre-commit.com), locally and in CI. Install it
+once to run them on every commit:
 
 ```sh
 uvx pre-commit install
@@ -45,6 +45,30 @@ git merge origin/master
 ```
 
 Avoid rebasing and force-pushing branches that are already pushed, as it destroys history.
+
+### Commit messages
+
+These rules follow Git's own guidelines, so the history works well with Git's tools and reads the
+same way as in many other projects.
+
+- **Start with a capital letter**, as in the template in [Pro Git][pro-git].
+- **Leave out the full stop** at the end of the first line. The [Git project][git-project] does the
+  same.
+- **Write an instruction:** "Add", not "Added" or "Adds". This matches the messages that Git writes
+  itself, for example for merges and reverts ([Pro Git][pro-git]).
+- **Aim for at most 50 characters** in the first line, as [`git commit`][git-commit] recommends. Git
+  uses this line as the title of the commit. The limit is 72, since GitHub cuts off longer titles.
+- **Leave the second line blank** if more explanation follows. Git uses it to tell the title from
+  the rest ([`git commit`][git-commit]).
+- **Say why the change was made**, to help future developers ([Git project][git-project]). Wrap
+  these lines at 72 ([Pro Git][pro-git]).
+
+Type prefixes, such as `feat:` or `fix:`, are not used.
+
+[git-commit]: https://git-scm.com/docs/git-commit#_discussion
+[git-project]: https://git-scm.com/docs/SubmittingPatches#describe-changes
+[pro-git]:
+  https://git-scm.com/book/en/v2/Distributed-Git-Contributing-to-a-Project#_commit_guidelines
 [%- if type == 'python' %]
 
 ## Test

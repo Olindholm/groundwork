@@ -1,8 +1,10 @@
 # groundwork
 
 The shared base of my repositories, as a [Copier](https://copier.readthedocs.io) template: license,
-contributing guide, formatting, linting, and checks in CI. Python projects also get type checking,
-tests, and a package to start from.
+contributing guide, formatting, linting, checks for secrets and commit messages, editor settings,
+rules for AI agents, and checks in CI. Rules for Ruff and mypy are included in all projects, since
+any project can contain some Python. Python projects also get type checking and tests in CI, and a
+package to start from.
 
 ## Start a project
 
