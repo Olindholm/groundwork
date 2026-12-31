@@ -4,11 +4,18 @@
   "extends": ["config:recommended"],
   "enabledManagers": ["copier", "pep621", "pip_setup"],
   "constraintsFiltering": "strict",
+  "commitMessageLowerCase": "never",
   "packageRules": [
     {
       "description": "Update all development tools in one pull request",
       "matchDepTypes": ["project.optional-dependencies"],
-      "groupName": "development tools"
+      "groupName": "development tools",
+      "semanticCommitType": "chore"
+    },
+    {
+      "description": "Keep the title within 72 characters, which the URL of groundwork exceeds",
+      "matchManagers": ["copier"],
+      "commitMessageTopic": "groundwork"
     }
   ]
 }

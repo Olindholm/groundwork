@@ -35,6 +35,15 @@ jobs:
         working-directory: ../example
         run: uvx pre-commit run --all-files --show-diff-on-failure
 
+      # Only runs on commit messages, and not on files as above.
+      - name: Check a commit message
+        working-directory: ../example
+        env:
+          MESSAGE: "${{ matrix.type == 'python' && 'feat: Add colors' || 'Add colors' }}"
+        run: |
+          echo "$MESSAGE" > ../message
+          uvx pre-commit run committed --hook-stage commit-msg --commit-msg-filename ../message
+
       - name: Type check and test
         if: ${{ matrix.type == 'python' }}
         working-directory: ../example
@@ -42,3 +51,12 @@ jobs:
           uv pip install --system .[dev]
           mypy .
           pytest --doctest-modules
+
+  release:
+    name: Test release scripts
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - run: tests/test_release.sh
+      - run: tests/test_backport.sh
+      - run: shellcheck github-settings.sh tests/*.sh

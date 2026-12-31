@@ -2,5 +2,6 @@
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "extends": [
     "github>Olindholm/groundwork"
-  ]
+  ],
+  "semanticCommits": "[% if type == 'python' %]enabled[% else %]disabled[% endif %]"
 }
