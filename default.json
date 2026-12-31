@@ -1,0 +1,13 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "description": "Renovate settings of all repositories that are based on groundwork",
+  "extends": ["config:recommended"],
+  "enabledManagers": ["copier", "pep621", "pip_setup"],
+  "packageRules": [
+    {
+      "description": "Update all development tools in one pull request",
+      "matchDepTypes": ["project.optional-dependencies"],
+      "groupName": "development tools"
+    }
+  ]
+}

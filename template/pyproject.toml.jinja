@@ -1,0 +1,29 @@
+[project]
+name = "[[ name ]]"
+version = "0.1.0"
+description = "[[ description ]]"
+readme = "README.md"
+license = "GPL-3.0-only"
+license-files = ["LICENSE.md"]
+requires-python = ">=3.10"
+dependencies = []
+
+[project.optional-dependencies]
+dev = [
+    "mypy==1.18.2",
+    "pre-commit==4.3.0",
+    "pytest==8.4.2",
+]
+
+[build-system]
+requires = ["setuptools==80.9.0"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+"*" = ["py.typed"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]

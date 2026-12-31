@@ -1,0 +1,58 @@
+# Contributing
+[%- if type == 'python' %]
+
+## Install locally
+
+Install in edit mode, with dev dependencies using your python package manager of choice.
+E.g. [pip](https://pip.pypa.io/en/stable/installation/) or [uv](https://docs.astral.sh/uv/).
+
+```sh
+uv pip install -e .[dev]
+```
+[%- endif %]
+
+## Checks
+
+Formatting and linting run with [pre-commit](https://pre-commit.com), locally and in CI.
+Install it once to run them on every commit:
+
+```sh
+uvx pre-commit install
+```
+
+Or run them on all files:
+
+```sh
+uvx pre-commit run --all-files
+```
+
+## Workflow
+
+Test-driven development is recommended:
+
+1. Write a test for the behavior you want, or one that reproduces the bug.
+2. Run it and check that it fails for the expected reason.
+3. Write the simplest code that makes it pass.
+4. Refactor if needed, keeping the tests green, and repeat.
+
+### Keeping a branch up to date
+
+Merge `master` into your branch, and resolve any conflicts in the merge commit.
+
+```sh
+git fetch origin
+git merge origin/master
+```
+
+Avoid rebasing and force-pushing branches that are already pushed, as it destroys history.
+[%- if type == 'python' %]
+
+## Test
+
+Run the type checks and the tests the same way as CI.
+
+```sh
+mypy .
+pytest --doctest-modules
+```
+[%- endif %]

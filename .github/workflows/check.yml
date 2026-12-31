@@ -1,0 +1,44 @@
+name: Check
+on:
+  push:
+    branches: [master]
+  pull_request:
+    types: [opened, synchronize, reopened]
+
+permissions:
+  contents: read
+
+jobs:
+  generate:
+    name: Generate ${{ matrix.type }} project
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        type: [generic, python]
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.10"
+      - run: pip install uv
+
+      - name: Generate project
+        run: |
+          uvx copier copy --defaults --vcs-ref=HEAD \
+            -d name=example -d description="An example project." -d type=${{ matrix.type }} \
+            . ../example
+          git -C ../example init
+          git -C ../example add --all
+
+      - name: Lint
+        working-directory: ../example
+        run: uvx pre-commit run --all-files --show-diff-on-failure
+
+      - name: Type check and test
+        if: ${{ matrix.type == 'python' }}
+        working-directory: ../example
+        run: |
+          uv pip install --system -e .[dev]
+          mypy .
+          pytest --doctest-modules

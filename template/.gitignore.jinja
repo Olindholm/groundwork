@@ -1,0 +1,11 @@
+.venv
+[%- if type == 'python' %]
+
+# Python
+__pycache__
+*.egg-info
+.pytest_cache
+.ruff_cache
+.mypy_cache
+dist/
+[%- endif %]
