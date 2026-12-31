@@ -3,6 +3,7 @@
   "description": "Renovate settings of all repositories that are based on groundwork",
   "extends": ["config:recommended"],
   "enabledManagers": ["copier", "pep621", "pip_setup"],
+  "constraintsFiltering": "strict",
   "packageRules": [
     {
       "description": "Update all development tools in one pull request",
