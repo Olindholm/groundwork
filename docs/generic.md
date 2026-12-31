@@ -60,11 +60,10 @@ uvx copier update
 ```
 
 Changes that the project has made to the files are kept. Overlapping changes become merge conflicts.
-`README.md` is only created, and never updated.
 
 If the update changes `github-settings.sh`, run it again after merging.
 
-To change the license, run it with the new one, such as `-d license=MIT`. Change the README by hand.
+To change the license, run it with the new one, such as `-d license=MIT`.
 
 ### If Renovate could not update
 

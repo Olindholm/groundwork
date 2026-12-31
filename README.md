@@ -22,7 +22,9 @@ Rules for Ruff and mypy are included in all projects, since any project can cont
 ## Change the standard
 
 1. Change the files in [template/](template), or in [sphinx-github-pages/](sphinx-github-pages) for
-   the documentation sites of Python packages, and merge the change to `master`.
+   the documentation sites of Python packages, and merge the change to `master`. Leave the versions
+   of the development tools in `pyproject.toml` alone: they are only starting points, which Renovate
+   updates in each project. Changing them here causes merge conflicts.
 2. Tag it with a new version, e.g. `v0.2.0`. Projects only get tagged versions.
 
 The texts of the licenses come from
