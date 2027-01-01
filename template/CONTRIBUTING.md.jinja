@@ -200,6 +200,17 @@ If the bug is no longer on `master`, open a pull request with the fix directly t
 There, every commit counts and not only the title, so give the fix a single `fix:` commit and use
 types that release nothing for the others.
 
+If a fix was made on a Major Branch first, copy it from there in the same way, to `master` too:
+
+```sh
+.github/scripts/backport.sh 123 v1 master
+```
+
+The label for `master` is `backport master`. A pull request is copied as a single commit with its
+title, so give it a title that could be used on `master`. Keep the lines
+`(cherry picked from commit ...)` in the description of the new pull request. They stop the fix from
+being released twice.
+
 GitHub doesn't start the checks by itself on pull requests that were opened automatically. Click
 _Approve workflows to run_ in them.
 [%- endif %]

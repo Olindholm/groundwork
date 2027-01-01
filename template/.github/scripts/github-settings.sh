@@ -106,6 +106,8 @@ if [ "$package" = true ]; then
     -f default_workflow_permissions=read -F can_approve_pull_request_reviews=true
   echo "Allowed workflows to open pull requests"
 
+  gh label create "backport master" --force --description "Copy this change to master"
+
   environment pypi 'v[0-9]*'
 
   jq --null-input --argjson rules "$(pull_request_rules squash "CI Passed")" '{

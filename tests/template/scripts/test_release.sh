@@ -108,6 +108,35 @@ git tag v1.1.1
 expect "still released in the newest version" v2.0.1 release version v2 master
 expect_notes "still listed in the newest version" "Close files" v2 master
 
+# A fix on the newest Major Branch, which is released before it is copied to master.
+git switch --quiet v2
+commit "fix: Lock files (#7)"
+original=$(git rev-parse HEAD)
+expect "fix on a Major Branch" v2.0.1 release version v2
+git tag v2.0.1
+git switch --quiet master
+git reset --quiet --hard HEAD~ # Without the unreleased fix.
+commit "fix: Lock files (#8)" "Copy of #7 to \`master\`." "(cherry picked from commit $original)"
+expect "copy of a released fix" "" release version v2 master
+commit "feat: Add sounds (#9)"
+expect_no_notes "copy of a released fix isn't listed" "Lock files" v2 master
+
+# Copied to both from v1, so neither is the original of the other.
+git switch --quiet v1
+commit "fix: Lock files (#7)" "(cherry picked from commit $original)"
+expect "copy of a released fix, for another version" v1.1.2 release version v1
+commit "fix: Trim names (#10)"
+original=$(git rev-parse HEAD)
+git switch --quiet v2
+commit "fix: Trim names (#11)" "(cherry picked from commit $original)"
+expect_notes "fix from an older version" "Trim names" v2
+git tag v2.0.2
+git switch --quiet master
+commit "fix: Trim names (#12)" "(cherry picked from commit $original)"
+expect_no_notes "copied to both isn't listed twice" "Trim names" v2 master
+merge_release v2 v2.1.0
+expect "nothing left after copies" "" release version v2 master
+
 for command in version notes check; do
   if GIT_CLIFF=false release "$command" v2 master >/dev/null; then
     fail "$command hides errors"
