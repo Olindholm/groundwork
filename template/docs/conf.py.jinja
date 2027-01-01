@@ -16,7 +16,7 @@ sys.path.insert(0, SRC_DIR.as_posix())
 # https://www.sphinx-doc.org/en/master/usage/configuration.html#project-information
 
 project = "[[ name ]]"
-author = "Osvald Lindholm"
+author = "[[ copyright_holder ]]"
 copyright = f"%Y, {author}"
 # Set by the release workflow.
 version = release = os.environ.get("PACKAGE_VERSION", "dev")
@@ -52,6 +52,9 @@ autoapi_options = [
 
 # Lets links to sections of included Markdown files work.
 myst_heading_anchors = 3
+
+# The text of the Apache License skips a level of headings.
+suppress_warnings = ["myst.header"]
 
 
 # The suffix(es) of source filenames.

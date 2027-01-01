@@ -1,9 +1,9 @@
 # groundwork
 
 The shared base of my repositories, as a [Copier](https://copier.readthedocs.io) template. Every
-project gets a license, a contributing guide, formatting, linting, checks for secrets and commit
-messages, editor settings, rules for AI agents, and checks in CI. Updates to the template reach the
-projects as pull requests.
+project gets a license of your choice, a contributing guide, formatting, linting, checks for secrets
+and commit messages, editor settings, rules for AI agents, and checks in CI. Updates to the template
+reach the projects as pull requests.
 
 ## Types of projects
 
@@ -24,6 +24,14 @@ Rules for Ruff and mypy are included in all projects, since any project can cont
 1. Change the files in [template/](template), or in [sphinx-github-pages/](sphinx-github-pages) for
    the documentation sites of Python packages, and merge the change to `master`.
 2. Tag it with a new version, e.g. `v0.2.0`. Projects only get tagged versions.
+
+The texts of the licenses come from
+[markdown-licenses](https://github.com/IQAndreas/markdown-licenses), as a submodule pinned to a
+commit. To add another license, add it to `copier.yml`, `template/LICENSE.md.jinja` and
+`template/docs/license.rst.jinja`.
+
+A new question without a default stops Renovate from updating the projects that get it, until
+someone answers it.
 
 To try a change first, generate a project from a local copy:
 

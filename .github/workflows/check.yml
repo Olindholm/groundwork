@@ -27,7 +27,7 @@ jobs:
         run: |
           uvx copier copy --defaults --vcs-ref=HEAD \
             -d name=example -d description="An example project." -d type=${{ matrix.type }} \
-            . ../example
+            -d copyright_holder="Ada Lovelace" . ../example
           git -C ../example init
           git -C ../example add --all
 
@@ -75,11 +75,14 @@ jobs:
           test -f ../built/v1.2.3/_api/example/index.html
 
   release:
-    name: Test release scripts
+    name: Test scripts and licenses
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
       - run: tests/template/scripts/test_release.sh
       - run: tests/template/scripts/test_backport.sh
       - run: tests/template/scripts/test_github_settings.sh
-      - run: shellcheck template/.github/scripts/*.sh tests/template/scripts/*.sh
+      - run: pipx install uv
+      - run: tests/template/test_license.sh
+      - run:
+          shellcheck template/.github/scripts/*.sh tests/template/*.sh tests/template/scripts/*.sh
