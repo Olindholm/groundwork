@@ -1,0 +1,10 @@
+[%- set file = {
+  "GPL-3.0-only": "gnu-gpl-v3.0.md",
+  "GPL-3.0-or-later": "gnu-gpl-v3.0.md",
+  "MIT": "mit.md",
+  "Apache-2.0": "apache-v2.0.md",
+}[license] -%]
+[%- set text %][% include "licenses/" ~ file %][% endset -%]
+[[ text | trim
+  | replace("`<year>`", copyright_year | default | string)
+  | replace("`<copyright holders>`", copyright_holder | default) ]]

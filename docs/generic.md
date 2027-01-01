@@ -8,8 +8,12 @@ the [GitHub CLI](https://cli.github.com).
 Create the files, and answer the questions:
 
 ```sh
-uvx copier copy -d type=generic https://github.com/Olindholm/groundwork.git myproject
+uvx copier copy -d type=generic -d git_name="$(git config user.name)" \
+  https://github.com/Olindholm/groundwork.git myproject
 ```
+
+Copier asks for the license, and for the copyright holder if it is MIT. It suggests your name in
+Git, which the command passes as `git_name`.
 
 Use the full URL. Renovate can't look up updates with Copier's `gh:` shorthand.
 
@@ -30,7 +34,8 @@ Continue with [the settings on GitHub](#apply-the-settings-on-github).
 The default branch must be named `master`. Commit everything first, and run this in the project:
 
 ```sh
-uvx copier copy -d type=generic https://github.com/Olindholm/groundwork.git .
+uvx copier copy -d type=generic -d git_name="$(git config user.name)" \
+  https://github.com/Olindholm/groundwork.git .
 ```
 
 Copier asks before it replaces a file. Review the changes with `git diff`, and merge them to
@@ -58,3 +63,11 @@ Changes that the project has made to the files are kept. Overlapping changes bec
 `README.md` is only created, and never updated.
 
 If the update changes `github-settings.sh`, run it again after merging.
+
+To change the license, run it with the new one, such as `-d license=MIT`. Change the README by hand.
+
+### If Renovate could not update
+
+Renovate can't answer new questions, such as the copyright holder. It then opens a pull request
+without the update, with a comment that says _Artifact update problem_, and the checks fail. Check
+out its branch, update it yourself as above, and push.

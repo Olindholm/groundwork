@@ -30,6 +30,34 @@ description:
   help: One-line description
   when: "[[ type != 'sphinx-github-pages' ]]"
 
+license:
+  type: str
+  help: License
+  choices:
+    GPL-3.0-only: GPL-3.0-only
+    GPL-3.0-or-later (users may choose newer versions of the GPL): GPL-3.0-or-later
+    MIT: MIT
+    Apache-2.0: Apache-2.0
+    No license (others have no permission to use it):
+      value: none
+      validator: "[% if type == 'python' %]Packages that are released need one[% endif %]"
+  default: GPL-3.0-only
+  when: "[[ type != 'sphinx-github-pages' ]]"
+
+# Has no default, since nobody else can answer it. The guides suggest the name in Git as git_name.
+copyright_holder:
+  type: str
+  help: Copyright holder, such as your full name
+  default: "[[ git_name | default(UNSET, true) ]]"
+  validator: "[% if not copyright_holder | trim %]Can't be empty[% endif %]"
+  when: "[[ type == 'python' or (type == 'generic' and license == 'MIT') ]]"
+
+copyright_year:
+  type: int
+  help: Year of the copyright, when the project was first published
+  default: "[[ '%Y' | strftime ]]"
+  when: "[[ type != 'sphinx-github-pages' and license == 'MIT' ]]"
+
 package:
   type: str
   help: Name of the Python package to import
@@ -37,6 +65,7 @@ package:
   when: "[[ type == 'python' ]]"
 
 _exclude:
+  - "[% if license == 'none' %]LICENSE.md[% endif %]"
   # Python only
   - "[% if type == 'generic' %]pyproject.toml[% endif %]"
   - "[% if type != 'python' %]python-0-check.yml[% endif %]"

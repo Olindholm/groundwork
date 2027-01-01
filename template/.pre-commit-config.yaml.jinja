@@ -14,6 +14,7 @@ repos:
       - id: mixed-line-ending
         args: [--fix=lf]
       - id: trailing-whitespace
+        exclude: ^LICENSE\.md$ # Has line breaks that are written as two spaces.
 
   # Unlike check-merge-conflict, finds conflicts that are already committed, without also finding
   # headings in reStructuredText, which can be underlined with "=======".
@@ -24,6 +25,13 @@ repos:
         language: pygrep
         entry: ^(<<<<<<<|>>>>>>>)( |$)
         types: [text]
+      # Renovate adds this line before it runs Copier, which removes it. If Copier fails, Renovate
+      # still opens a pull request, which would otherwise look like a finished update.
+      - id: failed-update
+        name: check for failed updates of groundwork (run "copier update" on this branch)
+        language: pygrep
+        entry: "^#copier updated"
+        files: ^\.copier-answers\.yml$
 
   # Prettier has no maintained repository for pre-commit.
   - repo: local
