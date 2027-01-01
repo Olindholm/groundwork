@@ -1,48 +1,74 @@
 #!/usr/bin/env bash
-# Copies a merged pull request to the Major Branches in its labels, such as "backport v1".
+# Copies a change on master to Major Branches, and opens a pull request for each of them.
 #
-# Needs these variables: NUMBER, TITLE and COMMIT of the pull request, and its LABELS, as JSON.
+# Usage: backport.sh PULL_REQUEST|COMMIT BRANCH...
+# Such as: backport.sh 123 v1, or: backport.sh 1a2b3c4 v1 v2
+#
+# Needs gh, signed in with write access. Your own files and branches are left as they are.
 set -euo pipefail
 
-git config user.name "github-actions[bot]"
-git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+if [ $# -lt 2 ]; then
+  echo "Usage: $0 PULL_REQUEST|COMMIT BRANCH..." >&2
+  exit 2
+fi
+source=$1
+shift
 
-backport() {
+# Nobody reads the log of a workflow, so it comments on the pull request too.
+report() {
+  echo "$1" >&2
+  if [ -n "${GITHUB_ACTIONS:-}" ] && [ -n "$number" ]; then
+    gh pr comment "$number" --body "$1"
+  fi
+}
+
+# Without hooks, which could stop conflicts from being committed, for example.
+worktree_git() { git -c core.hooksPath=/dev/null -C "$worktree" "$@"; }
+
+backport() { # BRANCH
   local branch=$1
-  local head=backport/$NUMBER-$branch
-  local body="Backport of #$NUMBER to \`$branch\`. Merge this to release it."
-  local options=()
+  # The same for a pull request and its commit, so that neither is copied twice.
+  local head=backport/${commit:0:10}-$branch
+  local body="Backport of $source to \`$branch\`. Merge this to release it."
+  local options=(--base "$branch") existing
 
-  if ! git rev-parse --quiet --verify "origin/$branch" >/dev/null; then
-    gh pr comment "$NUMBER" --body "Can't backport to \`$branch\`, since there is no such branch."
+  if [[ ! $branch =~ ^v[0-9]+$ ]] || ! git rev-parse --quiet --verify "origin/$branch" >/dev/null; then
+    report "Can't backport to \`$branch\`, since there is no such Major Branch."
+    return 1
+  fi
+  if git merge-base --is-ancestor "$commit" "origin/$branch"; then
+    report "Not backported to \`$branch\`, since it is already there."
     return
   fi
-  if git rev-parse --quiet --verify "origin/$head" >/dev/null ||
-    [ -n "$(gh pr list --state all --head "$head" --json number --jq '.[].number')" ]; then
-    echo "Already backported to $branch."
+  existing=$(gh pr list --state all --head "$head" --json url --jq '.[].url')
+  if [ -n "$existing" ]; then
+    echo "Already backported to $branch: $existing"
+    return
+  fi
+  if git rev-parse --quiet --verify "origin/$head" >/dev/null; then
+    echo "Already backported to $branch, on the branch $head."
     return
   fi
 
-  git switch --quiet --create "$head" "origin/$branch"
-  if ! git cherry-pick -x "$COMMIT"; then
+  worktree_git switch --quiet --detach "origin/$branch"
+  if ! worktree_git cherry-pick -x "$commit"; then
     local conflicts
-    conflicts=$(git diff --name-only --diff-filter=U)
+    conflicts=$(worktree_git diff --name-only --diff-filter=U)
     if [ -z "$conflicts" ]; then
-      git cherry-pick --abort
-      gh pr comment "$NUMBER" --body "Not backported to \`$branch\`, since it changes nothing there."
+      worktree_git cherry-pick --abort
+      report "Not backported to \`$branch\`, since it changes nothing there."
       return
     fi
 
     # Without cleaning up the message, which would remove Markdown headings.
-    git add --all
-    git log -1 --format=%B "$COMMIT" >"$RUNNER_TEMP/message"
-    printf '\n(cherry picked from commit %s)\n' "$COMMIT" >>"$RUNNER_TEMP/message"
-    git commit --quiet --cleanup=verbatim --file="$RUNNER_TEMP/message"
+    worktree_git add --all
+    { git log -1 --format=%B "$commit" && printf '\n(cherry picked from commit %s)\n' "$commit"; } |
+      worktree_git commit --quiet --cleanup=verbatim --file=-
 
     local file files=""
     while read -r file; do files+="- \`$file\`"$'\n'; done <<<"$conflicts"
 
-    options=(--draft)
+    options+=(--draft)
     body+="
 
 **These files have conflicts**, which are committed as they are. Some may have no conflict markers,
@@ -57,23 +83,53 @@ git switch $head
 \`\`\`"
   fi
 
-  # Fails for changes to workflows, for example, which GitHub doesn't let a workflow push.
-  if ! git push --quiet origin "$head"; then
-    gh pr comment "$NUMBER" --body "Couldn't push the backport to \`$branch\`. To do it by hand:
+  # GitHub doesn't let a workflow push changes to workflows, for example.
+  if ! worktree_git push --quiet origin "HEAD:refs/heads/$head"; then
+    report "Couldn't push the backport to \`$branch\`. If a workflow tried to, run this yourself:
 
 \`\`\`sh
-git fetch origin
-git switch --create $head origin/$branch
-git cherry-pick -x $COMMIT
-git push --set-upstream origin $head
+.github/scripts/backport.sh ${number:-$commit} $branch
 \`\`\`"
     return 1
   fi
-  gh pr create --head "$head" --base "$branch" --title "$TITLE" --body "$body" "${options[@]}"
+  gh pr create --head "$head" "${options[@]}" --title "$title" --body "$body"
 }
 
+git fetch --quiet origin
+
+# Git shortens commits to at least 7 characters, so fewer digits are a pull request.
+number=""
+if [[ $source =~ ^#?([0-9]{1,6})$ ]]; then
+  number=${BASH_REMATCH[1]}
+  source="#$number"
+  commit=$(gh pr view "$number" --json mergeCommit --jq '.mergeCommit.oid // empty')
+  if [ -z "$commit" ]; then
+    echo "Can't backport $source, since it isn't merged." >&2
+    exit 1
+  fi
+else
+  if ! commit=$(git rev-parse --quiet --verify "$source^{commit}"); then
+    echo "There is no commit $source." >&2
+    exit 1
+  fi
+  source=$commit
+fi
+if ! git merge-base --is-ancestor "$commit" origin/master; then
+  report "Can't backport $source, since it isn't on \`master\`."
+  exit 1
+fi
+if git rev-parse --quiet --verify "$commit^2" >/dev/null; then
+  report "Can't backport $source, since it is a merge commit. Backport the commits in it instead."
+  exit 1
+fi
+title=$(git log -1 --format=%s "$commit" | sed -E 's/ \(#[0-9]+\)$//')
+
+worktree=$(mktemp -d)
+trap 'git worktree remove --force "$worktree"' EXIT
+git -c core.hooksPath=/dev/null worktree add --quiet --detach "$worktree" "$commit"
+
 failed=0
-while read -r branch; do
+for branch in "$@"; do
   # In a subshell with its own errexit, which "||" would turn off.
   set +e
   (
@@ -83,5 +139,5 @@ while read -r branch; do
   status=$?
   set -e
   [ "$status" = 0 ] || failed=1
-done < <(jq --raw-output '.[] | capture("^backport (?<branch>v[0-9]+)$").branch' <<<"$LABELS")
+done
 exit "$failed"
