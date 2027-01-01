@@ -1,0 +1,24 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "description": "Updates the versions that projects get from groundwork. The settings of the projects are in default.json",
+  "extends": ["config:recommended"],
+  "enabledManagers": ["pep621", "pip_requirements"],
+  "pep621": {
+    "managerFilePatterns": ["/^template/pyproject\\.toml\\.jinja$/"]
+  },
+  "constraintsFiltering": "strict",
+  "constraints": {
+    "python": "3.12"
+  },
+  "semanticCommits": "disabled",
+  "commitMessageLowerCase": "never",
+  "separateMajorMinor": false,
+  "packageRules": [
+    {
+      "description": "Update everything in one pull request a month",
+      "matchPackageNames": ["*"],
+      "groupName": "development tools",
+      "schedule": ["* * 1 * *"]
+    }
+  ]
+}

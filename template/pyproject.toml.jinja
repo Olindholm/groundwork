@@ -12,7 +12,11 @@ dependencies = []
 Documentation = "https://olindholm.github.io/[[ name ]]/"
 
 [dependency-groups]
-dev = [
+# Add the project's own tools here.
+dev = [{ include-group = "groundwork" }]
+
+# The versions are updated by groundwork. Change them there, since changes here can cause conflicts.
+groundwork = [
   "mypy==1.18.2",
   "pytest==8.4.2",
 

@@ -96,8 +96,11 @@ The default branch must be named `master`.
    documentation there.
 
 2. Compare `pyproject.toml` with [the one for new packages](../template/pyproject.toml.jinja). The
-   version must be `"0"`, the license the same as you chose, and the dependency group `dev` must
-   have everything that the checks and the documentation need. If `dev` is an extra, move it there.
+   version must be `"0"`, and the license the same as you chose. Copy the dependency group
+   `groundwork`, which has the tools that the checks and the documentation need, and `setuptools`
+   under `[build-system]`, without changing their versions. Groundwork updates them. The group `dev`
+   must include `groundwork`, and have only the tools that the package needs besides those. If `dev`
+   is an extra, move it there.
 3. Remove what groundwork replaces, such as other workflows that release the package, and files with
    the version or the changelog.
 4. Review the changes with `git diff`, and open a pull request with a title such as
@@ -149,6 +152,11 @@ uvx copier update
 
 Changes that the package has made to the files are kept. Overlapping changes become merge conflicts.
 Only the code in `src/` and `tests/` is never updated.
+
+The versions of the shared development tools, in the dependency group `groundwork`, come with these
+updates. Renovate updates the package's own tools, in the group `dev`, separately. If the package
+needs another version of a shared tool, change it in `groundwork`. Later updates of that tool may
+then conflict.
 
 If the update changes `github-settings.sh`, run it again after merging.
 
