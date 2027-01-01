@@ -13,7 +13,8 @@ jobs:
   cherry-pick:
     name: Cherry-pick
     if: >-
-      ${{ github.event.issue.pull_request && startsWith(github.event.comment.body, '/cherry-pick') }}
+      ${{ github.event.issue.pull_request && startsWith(github.event.comment.body, '/cherry-pick')
+      }}
     runs-on: ubuntu-latest
     env:
       GH_TOKEN: ${{ github.token }}
