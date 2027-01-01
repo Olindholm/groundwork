@@ -1,7 +1,8 @@
 """Adds the release notes of all versions to the changelog page of the documentation.
 
-This is an extension of Sphinx, which docs/conf.py enables. It adds them below what is written in
-docs/changelog.md, in every build and without creating any files.
+This is an extension of Sphinx, which docs/conf.py enables. It adds them to docs/changelog.md, in
+every build and without creating any files. Versions that are written there replace the generated
+ones.
 """
 
 import math
@@ -14,6 +15,9 @@ from contextlib import chdir
 from dataclasses import dataclass
 from pathlib import Path
 
+# Both are dependencies of myst-parser, which reads the page.
+from markdown_it import MarkdownIt
+from mdit_py_plugins.front_matter import front_matter_plugin
 from release import Release, git, parse_version, version_tags
 from sphinx.application import Sphinx
 from sphinx.environment import BuildEnvironment
@@ -21,6 +25,8 @@ from sphinx.errors import ExtensionError
 
 ROOT = Path(__file__).parents[1]
 PAGE = "changelog"
+# Without leading zeros, so that each version can only be written in one way.
+VERSION_PATTERN = r"v(0|[1-9][0-9]*)(\.(0|[1-9][0-9]*)){2}"
 
 
 def find_git_cliff() -> str | None:
@@ -56,13 +62,80 @@ def find_release(tag: str) -> Commit:
     return commit
 
 
+def split_page(page: str) -> tuple[str, list[tuple[str, str]]]:
+    """Returns what is above the versions in the changelog page, and the section of each version.
+
+    A version in a heading of another level is returned with its number signs, and isn't valid.
+    """
+    lines = page.split("\n")
+    # Finds only real headings, and not for example those in code blocks.
+    tokens = MarkdownIt().use(front_matter_plugin).parse(page)
+    headings = []
+    for index, token in enumerate(tokens):
+        if token.type == "heading_open" and token.level == 0 and token.map:
+            start = token.map[0]
+            text = tokens[index + 1].content
+            if token.tag == "h2":
+                headings.append((start, text))
+            elif re.match(r"v?[0-9]+\.[0-9]+\.[0-9]+", text):
+                headings.append((start, lines[start]))
+    # Each section ends where the next one starts.
+    starts = [start for start, _ in headings] + [len(lines)]
+    sections = [
+        (version, "\n".join(lines[start:end]).strip() + "\n")
+        for (start, version), end in zip(headings, starts[1:], strict=True)
+    ]
+    return "\n".join(lines[: starts[0]]).strip() + "\n", sections
+
+
 class History:
     """The releases of a package."""
 
-    def __init__(self) -> None:
-        """Finds all releases, from the newest version to the oldest."""
+    def __init__(self, sections: list[tuple[str, str]]) -> None:
+        """Finds all releases, from the newest version to the oldest.
+
+        Args:
+            sections: The versions that are written in the changelog page, with their sections.
+        """
         tags = sorted(version_tags(), key=parse_version, reverse=True)
         self.releases = {tag: find_release(tag) for tag in tags}
+        # Older releases are from before the release model was adopted.
+        self.generated = [
+            tag
+            for tag, release in self.releases.items()
+            if git("ls-tree", "--name-only", release.hash, "cliff.toml")
+        ]
+        if problems := self.find_problems([heading for heading, _ in sections]):
+            lines = ["The versions in docs/changelog.md must be corrected:", *problems]
+            raise ExtensionError("\n- ".join(lines))
+        self.written = dict(sections)
+
+    def is_released(self, version: str) -> bool:
+        """Returns whether a version has a tag, or is so old that it can't be a future release."""
+        if version in self.releases:
+            return True
+        # Nothing may be generated yet, but everything from now on is newer than the newest tag.
+        tags = self.generated[-1:] or list(self.releases)[:1]
+        return any(parse_version(version) < parse_version(tag) for tag in tags)
+
+    def find_problems(self, headings: list[str]) -> list[str]:
+        """Returns what is wrong with the versions that are written in the changelog page."""
+        versions = [heading for heading in headings if re.fullmatch(VERSION_PATTERN, heading)]
+        problems = [
+            f'"{heading}" must be written like "## v1.2.3".'
+            for heading in headings
+            if heading not in versions
+        ]
+        for index, version in enumerate(versions):
+            if version in versions[:index]:
+                problems.append(f"{version} is there more than once.")
+                continue
+            above = versions[index - 1] if index else None
+            if above and parse_version(version) > parse_version(above):
+                problems.append(f"{version} must be above {above}, since it is newer.")
+            if not self.is_released(version):
+                problems.append(f"{version} isn't released, since it has no tag.")
+        return problems
 
     def tags_before(self, commit: Commit, version: str | None) -> list[str]:
         """Returns the releases that existed before a commit was released as a version.
@@ -104,26 +177,26 @@ class History:
         if version:
             # Everything that is released already is earlier, if this isn't released yet.
             commit.time = self.releases[version].time if version in self.releases else math.inf
+        tags = self.tags_before(commit, version)
+        # Versions that are only written, and not generated, are from before the release model.
+        earlier = [tag for tag in self.generated if tag in tags]
+        earlier += [tag for tag in self.written if tag not in self.generated]
+        earlier.sort(key=parse_version, reverse=True)
+
+        if version:
             sections = [self.release_section(version, commit)]
-            earlier = [
-                tag
-                for tag in self.tags_before(commit, version)
-                if parse_version(tag) < parse_version(version)
-            ]
+            earlier = [tag for tag in earlier if parse_version(tag) < parse_version(version)]
         else:
-            tags = self.tags_before(commit, None)
             # What an older Major Branch releases next isn't compared to newer major versions.
             merged = version_tags("--merged", commit.hash)
             newest = next((tag for tag in tags if tag in merged), next(iter(tags), "v0.0.0"))
             major = parse_version(newest)[0]
             sections = [self.unreleased_section(major, commit)]
-            earlier = [tag for tag in tags if parse_version(tag)[0] <= major]
+            earlier = [tag for tag in earlier if parse_version(tag)[0] <= major]
 
         sections += [
-            self.release_section(tag, self.releases[tag])
+            self.written.get(tag) or self.release_section(tag, self.releases[tag])
             for tag in earlier
-            # Older releases are from before the release model was adopted.
-            if git("ls-tree", "--name-only", self.releases[tag].hash, "cliff.toml")
         ]
         return "\n".join(sections)
 
@@ -138,24 +211,28 @@ def has_history() -> bool:
         return False
 
 
-def changelog(version: str | None) -> str:
-    """Returns the notes of all releases, in Markdown.
+def changelog(version: str | None, page: str) -> str:
+    """Returns the changelog page with the notes of all releases, in Markdown.
 
     Args:
         version: The release that is being built, such as 1.2.3, or nothing for other builds.
+        page: What is written in the page.
     """
+    introduction, sections = split_page(page)
     if has_history():
-        return History().changelog(f"v{version}" if version else None)
-    if version:
+        text = History(sections).changelog(f"v{version}" if version else None)
+    elif version:
         raise ExtensionError("The changelog of a release needs the full Git history.")
-    return "The changelog is missing, since this was built without the full Git history.\n"
+    else:
+        text = "The changelog is missing, since this was built without the full Git history.\n"
+    return f"{introduction}\n{text}"
 
 
 def add_changelog(app: Sphinx, name: str, source: list[str]) -> None:
     """Adds the changelog to its page, when Sphinx reads it."""
     if name == PAGE:
         with chdir(ROOT):
-            source[0] += "\n" + changelog(app.config.changelog_version)
+            source[0] = changelog(app.config.changelog_version, source[0])
 
 
 def find_outdated(
