@@ -4,8 +4,10 @@ from pathlib import Path
 
 DOCS_DIR = Path(__file__).parent
 SRC_DIR = (DOCS_DIR / ".." / "src").resolve()
+SCRIPTS_DIR = (DOCS_DIR / ".." / "scripts").resolve()
 
 sys.path.insert(0, SRC_DIR.as_posix())
+sys.path.insert(0, SCRIPTS_DIR.as_posix())
 
 # Configuration file for the Sphinx documentation builder.
 #
@@ -48,6 +50,11 @@ autoapi_options = [
     "show-inheritance",
     "imported-members",  # Document what packages re-export, not only where it is defined.
 ]
+
+
+# Adds the release notes of all versions to changelog.md, from the Git history.
+extensions += ["changelog"]
+changelog_version = os.environ.get("PACKAGE_VERSION")
 
 
 # Lets links to sections of included Markdown files work.

@@ -4,14 +4,12 @@ Needs uv, pipx or GIT_CLIFF.
 """
 
 import re
-import shutil
 import subprocess
 import sys
 from pathlib import Path
 
 import pytest
-from conftest import TEMPLATE, Repository
-from distlib.scripts import ScriptMaker  # type: ignore[import-untyped]
+from conftest import FORWARD_TO_GIT, TEMPLATE, Repository, make_programs
 
 
 def run(repository: Repository, *arguments: str, **environment: str) -> tuple[int, str]:
@@ -258,21 +256,22 @@ def test_error_in_git_cliff(released: Repository, command: str) -> None:
 def test_git_cliff_is_run_through(
     released: Repository, tmp_path: Path, tools: list[str], expected: str
 ) -> None:
-    git = shutil.which("git")
-    scripts = {
-        "git": f"import subprocess, sys\nsys.exit(subprocess.call([{git!r}, *sys.argv[1:]]))\n"
-    }
     # These print how they were called.
-    scripts |= {tool: f"import sys\nprint({tool!r}, *sys.argv[1:])\n" for tool in tools}
-
-    # Windows only finds programs, and not scripts, so this creates a program for each.
-    source, target = tmp_path / "source", tmp_path / "bin"
-    source.mkdir()
-    for name, script in scripts.items():
-        (source / name).write_text(f"#!python\n{script}", encoding="utf-8")
-        ScriptMaker(str(source), str(target)).make(name)
+    scripts = {tool: f"import sys\nprint({tool!r}, *sys.argv[1:])\n" for tool in tools}
+    target = tmp_path / "bin"
+    make_programs(target, scripts | {"git": FORWARD_TO_GIT})
 
     # Only these tools can be found.
     status, output = run(released, "notes", "v1", "master", PATH=str(target), GIT_CLIFF="")
     assert status == 0
     assert re.match(expected, output)
+
+
+def test_git_cliff_has_the_same_version_everywhere() -> None:
+    # Otherwise the changelog page could differ from the published notes.
+    script = (TEMPLATE / "scripts/release.py").read_text(encoding="utf-8")
+    versions = re.findall(r'^GIT_CLIFF_VERSION = "(.+)"$', script, re.MULTILINE)
+    for file in [TEMPLATE / "pyproject.toml.jinja", TEMPLATE.parent / "requirements-dev.txt"]:
+        versions += re.findall(r"git-cliff==([0-9.]+)", file.read_text(encoding="utf-8"))
+    assert len(versions) == 3
+    assert len(set(versions)) == 1

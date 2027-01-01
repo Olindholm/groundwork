@@ -41,6 +41,8 @@ jobs:
       TAG: ${{ needs.version.outputs.tag }}
     steps:
       - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0 # The changelog is made from all commits.
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
@@ -82,14 +84,23 @@ jobs:
         with:
           path: dist/
           merge-multiple: true
-      # Also creates the tag, so that there is none if the checks or the build fail.
+      # The tag is only created now, so that there is none if the checks or the build fail. It is
+      # annotated to store when that was, since the changelog of each release has the earlier ones.
       - name: Create tag and release
         run: |
           python3 scripts/release.py notes "$GITHUB_REF_NAME" > "$RUNNER_TEMP/notes.md"
           newest=$({ git tag --list 'v*.*.*'; echo "$TAG"; } | sort -V | tail -n 1)
           latest=$([ "$newest" = "$TAG" ] && echo true || echo false)
-          gh release create "$TAG" dist/* --target "$GITHUB_SHA" --title "$TAG" \
-            --notes-file "$RUNNER_TEMP/notes.md" --latest="$latest"
+          git -c user.name="github-actions[bot]" \
+            -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            tag --annotate "$TAG" --message "Release $TAG"
+          git push origin "refs/tags/$TAG"
+          if ! gh release create "$TAG" dist/* --verify-tag --title "$TAG" \
+            --notes-file "$RUNNER_TEMP/notes.md" --latest="$latest"; then
+            # Otherwise there would be nothing to release when this runs again.
+            git push --delete origin "refs/tags/$TAG"
+            exit 1
+          fi
 
   update-release-pull-request:
     name: Update the Next Release Pull Request
