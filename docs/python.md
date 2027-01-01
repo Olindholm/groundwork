@@ -11,8 +11,12 @@ For a new package, follow all steps in order. For an existing one, start at
 Create the files, and answer the questions:
 
 ```sh
-uvx copier copy -d type=python https://github.com/Olindholm/groundwork.git mypackage
+uvx copier copy -d type=python -d git_name="$(git config user.name)" \
+  https://github.com/Olindholm/groundwork.git mypackage
 ```
+
+Copier asks for the license, and for the copyright holder. It suggests your name in Git, which the
+command passes as `git_name`.
 
 Use the full URL. Renovate can't look up updates with Copier's `gh:` shorthand.
 
@@ -83,7 +87,8 @@ The default branch must be named `master`.
 1. Commit everything, and run this on a new branch:
 
    ```sh
-   uvx copier copy -d type=python -x /src -x /tests -x README.md -x pyproject.toml \
+   uvx copier copy -d type=python -d git_name="$(git config user.name)" \
+     -x /src -x /tests -x README.md -x pyproject.toml \
      https://github.com/Olindholm/groundwork.git .
    ```
 
@@ -91,8 +96,8 @@ The default branch must be named `master`.
    documentation there.
 
 2. Compare `pyproject.toml` with [the one for new packages](../template/pyproject.toml.jinja). The
-   version must be `"0"`, and the extra `dev` must have everything that the checks and the
-   documentation need.
+   version must be `"0"`, the license the same as you chose, and the extra `dev` must have
+   everything that the checks and the documentation need.
 3. Remove what groundwork replaces, such as other workflows that release the package, and files with
    the version or the changelog.
 4. Review the changes with `git diff`, and open a pull request with a title such as
@@ -147,3 +152,12 @@ Changes that the package has made to the files are kept. Overlapping changes bec
 `github-pages`, everything is updated.
 
 If the update changes `github-settings.sh`, run it again after merging.
+
+To change the license, run it with the new one, such as `-d license=MIT`. Change the README and
+`pyproject.toml` by hand.
+
+### If Renovate could not update
+
+Renovate can't answer new questions, such as the copyright holder. It then opens a pull request
+without the update, with a comment that says _Artifact update problem_, and the checks fail. Check
+out its branch, update it yourself as above, and push.
