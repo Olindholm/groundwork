@@ -5,15 +5,21 @@ set -euo pipefail
 script=$(cd "$(dirname "$0")/../../../template/.github/scripts" && pwd)/github-settings.sh
 dir=$(mktemp -d)
 trap 'rm -rf "$dir"' EXIT
-export GH_LOG=$dir/gh.log
+export GH_LOG=$dir/gh.log POLICY=true
 
-# Has the ruleset for master already, but not the one for Major Branches.
+# Has the ruleset for master, GitHub Pages and its environment already, but nothing else.
 mkdir "$dir/bin"
 cat >"$dir/bin/gh" <<'GH'
 #!/usr/bin/env bash
 case "$*" in
   "repo view"*) echo owner/example ;;
   *"rulesets?"*) echo '[{"id": 7, "name": "Groundwork: master"}, {"id": 8, "name": "Mine"}]' ;;
+  "api --silent repos/owner/example/"*)
+    [[ "$*" == *pages ]] && [[ "$*" != *branches* ]]
+    ;;
+  *github-pages*"--jq .branch_policies"*) echo github-pages ;;
+  *"--jq .branch_policies"*) ;;
+  *"--jq .deployment_branch_policy"*) echo "$POLICY" ;;
   *)
     echo "$*" >>"$GH_LOG"
     if [[ "$*" == *"--input -"* ]]; then jq --compact-output . >>"$GH_LOG"; fi
@@ -32,9 +38,9 @@ check() { # NAME COMMAND...
   shift
   if "$@"; then echo "ok   $name"; else echo "FAIL $name"; failed=1; fi
 }
-apply() { # TYPE
+apply() { # TYPE [DOCS]
   : >"$GH_LOG"
-  printf 'package: example\ntype: %s\n' "$1" >"$dir/repo/.copier-answers.yml"
+  printf 'docs: %s\ntype: %s\n' "${2:-false}" "$1" >"$dir/repo/.copier-answers.yml"
   "$dir/repo/.github/scripts/github-settings.sh" >/dev/null 2>&1
 }
 # shellcheck disable=SC2329 # Called through check.
@@ -54,6 +60,21 @@ check "python: squashes into master" sent '"allowed_merge_methods":["squash"]'
 check "python: merges into Major Branches" sent '"allowed_merge_methods":["merge"]'
 check "python: creates the missing ruleset" sent "POST repos/owner/example/rulesets"
 check "python: workflows can open pull requests" sent "can_approve_pull_request_reviews=true"
+check "python: creates the environment for PyPI" sent "PUT repos/owner/example/environments/pypi"
+check "python: Major Branches can release to PyPI" \
+  sent "environments/pypi/deployment-branch-policies -f name=v[0-9]* -f type=branch"
+check "python: no site without documentation" not sent "pages"
+
+apply python true
+check "docs: protects github-pages" sent "refs/heads/github-pages"
+check "docs: keeps GitHub Pages" sent "PUT repos/owner/example/pages -f build_type=workflow"
+check "docs: keeps the environment" not sent "PUT repos/owner/example/environments/github-pages"
+check "docs: Major Branches can deploy" \
+  sent "environments/github-pages/deployment-branch-policies -f name=v[0-9]* -f type=branch"
+check "docs: doesn't add a pattern twice" not sent "-f name=github-pages"
+
+POLICY=null apply python true
+check "leaves environments that allow all branches" not sent "deployment-branch-policies"
 check "leaves other rulesets alone" not sent "rulesets/8"
 
 check "stops for an unknown type" not apply rust

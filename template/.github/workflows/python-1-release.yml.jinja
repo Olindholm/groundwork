@@ -57,9 +57,10 @@ jobs:
 
       - name: Build documentation
         run: |
+          export PACKAGE_VERSION=${TAG#v}
           uv pip install --system .[dev]
           sphinx-build -M html docs/ build/docs/
-          tar -C build/docs/ -czf "docs-${TAG#v}.tar.gz" doctrees html
+          tar -C build/docs/ -czf "docs-$PACKAGE_VERSION.tar.gz" doctrees html
       - uses: actions/upload-artifact@v4
         with:
           name: docs
@@ -117,3 +118,16 @@ jobs:
           name: package
           path: dist/
       - uses: pypa/gh-action-pypi-publish@release/v1
+[%- if docs %]
+
+  # The site is built from the documentation of all releases, so this release must be published first.
+  # See the README of the github-pages branch.
+  publish-github-pages:
+    name: Publish Documentation
+    needs: [publish-github]
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    uses: Olindholm/[[ name ]]/.github/workflows/deploy.yml@github-pages
+[%- endif %]

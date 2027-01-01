@@ -1,5 +1,6 @@
 _min_copier_version: "9.0"
-_subdirectory: template
+# The github-pages branch of a package has its own files and answers.
+_subdirectory: "[% if type == 'github-pages' %]github-pages[% else %]template[% endif %]"
 
 # GitHub workflows use {{ }} themselves.
 _envops:
@@ -14,16 +15,18 @@ name:
   type: str
   help: Name of the repository
 
-description:
-  type: str
-  help: One-line description
-
 type:
   type: str
   help: Type of project
   choices:
     Generic (scripts and everything else): generic
     Python package (released to PyPI): python
+    Documentation site (the github-pages branch of a Python package): github-pages
+
+description:
+  type: str
+  help: One-line description
+  when: "[[ type != 'github-pages' ]]"
 
 package:
   type: str
@@ -33,13 +36,13 @@ package:
 
 docs:
   type: bool
-  help: Does it have Sphinx documentation in docs/?
+  help: Does it have Sphinx documentation in docs/, published to GitHub Pages?
   default: false
   when: "[[ type == 'python' ]]"
 
 _exclude:
   # Python only
-  - "[% if type != 'python' %]pyproject.toml[% endif %]"
+  - "[% if type == 'generic' %]pyproject.toml[% endif %]"
   - "[% if type != 'python' %]python-0-check.yml[% endif %]"
   - "[% if type == 'python' %]check.yml[% endif %]"
   - "[% if type != 'python' %]python-1-release.yml[% endif %]"
@@ -53,6 +56,7 @@ _exclude:
   - "[% if type != 'python' %]release-pull-request.yml[% endif %]"
   - "[% if type != 'python' or _copier_operation == 'update' %]/src[% endif %]"
   - "[% if type != 'python' or _copier_operation == 'update' %]/tests[% endif %]"
+  - "[% if type != 'python' or not docs or _copier_operation == 'update' %]/docs[% endif %]"
   # Only written once, and then owned by the repository.
-  - "[% if _copier_operation == 'update' %]README.md[% endif %]"
-  - "[% if _copier_operation == 'update' %]pyproject.toml[% endif %]"
+  - "[% if type != 'github-pages' and _copier_operation == 'update' %]README.md[% endif %]"
+  - "[% if type != 'github-pages' and _copier_operation == 'update' %]pyproject.toml[% endif %]"

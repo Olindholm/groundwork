@@ -10,12 +10,16 @@ permissions:
 
 jobs:
   generate:
-    name: Generate ${{ matrix.type }} project
+    name: Generate ${{ matrix.type }} project${{ matrix.docs && ' with documentation' || '' }}
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
         type: [generic, python]
+        docs: [false]
+        include:
+          - type: python
+            docs: true
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v5
@@ -27,7 +31,7 @@ jobs:
         run: |
           uvx copier copy --defaults --vcs-ref=HEAD \
             -d name=example -d description="An example project." -d type=${{ matrix.type }} \
-            . ../example
+            -d docs=${{ matrix.docs }} . ../example
           git -C ../example init
           git -C ../example add --all
 
@@ -51,6 +55,27 @@ jobs:
           uv pip install --system .[dev]
           mypy .
           pytest --doctest-modules
+
+      - name: Build documentation
+        if: ${{ matrix.docs }}
+        working-directory: ../example
+        run: |
+          PACKAGE_VERSION=1.2.3 sphinx-build -M html docs/ dist/ --fail-on-warning
+          tar -C dist/ -czf ../docs-1.2.3.tar.gz doctrees html
+
+      # Goes on a branch of its own in the same repository.
+      - name: Generate and test documentation site
+        if: ${{ matrix.docs }}
+        run: |
+          uvx copier copy --defaults --vcs-ref=HEAD -d name=example -d type=github-pages . ../site
+          cd ../site
+          pip install -r requirements-dev.txt
+          pytest
+          mkdir ../archives
+          mv ../docs-1.2.3.tar.gz ../archives
+          python build_docs_site.py ../archives ../built
+          grep "1.2.3" ../built/latest/index.html
+          test -f ../built/v1.2.3/_api/example/index.html
 
   release:
     name: Test release scripts
