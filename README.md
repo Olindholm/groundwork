@@ -46,3 +46,10 @@ To try a change first, generate a project from a local copy:
 ```sh
 uvx copier copy --vcs-ref=HEAD path/to/groundwork /tmp/trial
 ```
+
+The release decisions have tests that run on Linux and Windows. They need uv or pipx:
+
+```sh
+pip install -r requirements-dev.txt
+pytest tests
+```

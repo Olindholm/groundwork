@@ -79,12 +79,27 @@ jobs:
           grep "1.2.3" ../built/latest/index.html
           test -f ../built/v1.2.3/_api/example/index.html
 
+  # Without uv, as in the workflows that run the script.
   release:
+    name: Test release decisions (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements-dev.txt
+      - run: pytest tests
+
+  scripts:
     name: Test scripts, licenses and updates
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
-      - run: tests/template/scripts/test_release.sh
       - run: tests/template/scripts/test_cherry_pick.sh
       - run: tests/template/scripts/test_github_settings.sh
       - run: pipx install uv

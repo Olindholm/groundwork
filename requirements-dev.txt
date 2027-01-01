@@ -1,0 +1,4 @@
+# Pytest
+pytest==8.4.2
+# Creates commands that also run on Windows
+distlib==0.4.0
