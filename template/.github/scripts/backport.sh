@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Copies a change on master to Major Branches, and opens a pull request for each of them.
+# Copies a change on master or a Major Branch to others, and opens a pull request for each of them.
 #
 # Usage: backport.sh PULL_REQUEST|COMMIT BRANCH...
-# Such as: backport.sh 123 v1, or: backport.sh 1a2b3c4 v1 v2
+# Such as: backport.sh 123 v1, or: backport.sh 1a2b3c4 v1 v2, or: backport.sh 123 master
 #
 # Needs gh, signed in with write access. Your own files and branches are left as they are. Without
 # write access, set READ_ONLY=true to only get instructions.
@@ -14,6 +14,7 @@ if [ $# -lt 2 ]; then
 fi
 source=$1
 shift
+branches='^(master|v[0-9]+)$'
 
 # Nobody reads the log of a workflow, so it also uses the summary, and comments on the pull request.
 report() {
@@ -27,6 +28,14 @@ report() {
 }
 
 report_manual() { # REASON BRANCH HEAD
+  local options="" title_hint=""
+  if [ "$merge" = true ]; then
+    options=" -m 1 --edit"
+    title_hint="
+
+Git opens an editor for the message. Change its first line to the title of the pull request, and
+keep the last line."
+  fi
   report "$1
 
 To do it yourself, with the GitHub CLI:
@@ -40,12 +49,24 @@ Or with only Git:
 \`\`\`sh
 git fetch origin
 git switch --no-track --create $3 origin/$2
-git cherry-pick -x $commit
+git cherry-pick -x$options $commit
 git push --set-upstream origin $3
-\`\`\`
+\`\`\`$title_hint
 
 If there are conflicts, resolve them and run \`git cherry-pick --continue\` before pushing. Then open a
-pull request from \`$3\` to \`$2\` on GitHub."
+pull request from \`$3\` to \`$2\` on GitHub. Keep the line \`(cherry picked from commit ...)\` in the
+commit, and in the description if it is to \`master\`, or the change can be released twice."
+}
+
+# What this copies, including what that was copied from. release.sh uses it to not list a change twice.
+origins() {
+  local commits
+  commits=$(git rev-list "$commit" "^$commit^1")
+  {
+    git log --format=%B "$commit" "^$commit^1" |
+      sed -n 's/^(cherry picked from commit \([0-9a-f]\{40\}\))\r\{0,1\}$/\1/p'
+    echo "$commits"
+  } | awk '!seen[$0]++ { print "(cherry picked from commit " $0 ")" }'
 }
 
 # Without hooks, which could stop conflicts from being committed, for example.
@@ -56,10 +77,10 @@ backport() { # BRANCH
   # The same for a pull request and its commit, so that neither is copied twice.
   local head=backport/${commit:0:10}-$branch
   local body="Backport of $source to \`$branch\`. Merge this to release it."
-  local options=(--base "$branch") existing
+  local options=(--base "$branch") existing origins author status=0 conflicts url
 
-  if [[ ! $branch =~ ^v[0-9]+$ ]] || ! git rev-parse --quiet --verify "origin/$branch" >/dev/null; then
-    report "Can't backport to \`$branch\`, since there is no such Major Branch."
+  if [[ ! $branch =~ $branches ]] || ! git rev-parse --quiet --verify "origin/$branch" >/dev/null; then
+    report "Can't backport to \`$branch\`, since it isn't \`master\` or a Major Branch."
     return 1
   fi
   if git merge-base --is-ancestor "$commit" "origin/$branch"; then
@@ -84,28 +105,44 @@ backport() { # BRANCH
   fi
 
   worktree_git switch --quiet --detach "origin/$branch"
-  if ! worktree_git cherry-pick -x "$commit"; then
-    local conflicts
-    conflicts=$(worktree_git diff --name-only --diff-filter=U)
-    if [ -z "$conflicts" ]; then
-      worktree_git cherry-pick --abort
-      report "Not backported to \`$branch\`, since it changes nothing there."
-      return
-    fi
-
-    # Without cleaning up the message, which would remove Markdown headings.
+  worktree_git cherry-pick --no-commit ${mainline[@]+"${mainline[@]}"} "$commit" || status=$?
+  conflicts=$(worktree_git diff --name-only --diff-filter=U)
+  if [ -n "$conflicts" ]; then
+    options+=(--draft)
     worktree_git add --all
-    { git log -1 --format=%B "$commit" && printf '\n(cherry picked from commit %s)\n' "$commit"; } |
-      worktree_git commit --quiet --cleanup=verbatim --file=-
+  elif [ "$status" != 0 ]; then
+    return "$status"
+  elif worktree_git diff --cached --quiet; then
+    report "Not backported to \`$branch\`, since it changes nothing there."
+    return
+  fi
 
+  origins=$(origins)
+  if [ "$branch" = master ]; then
+    # Becomes the message of the squashed commit, where release.sh looks for it.
+    body="Copy of $source to \`master\`.
+
+$origins"
+  fi
+  # Without cleaning up the message, which would remove Markdown headings.
+  author=$(git log -1 --format='%an <%ae>' "$tip")
+  printf '%s\n\n%s\n' "$(grep -v '^(cherry picked from commit ' <<<"$message")" "$origins" |
+    worktree_git commit --quiet --cleanup=verbatim --author="$author" --file=-
+
+  # GitHub doesn't let a workflow push changes to workflows, for example.
+  if ! worktree_git push --quiet origin "HEAD:refs/heads/$head"; then
+    report_manual "Couldn't push the backport of $source to \`$branch\`." "$branch" "$head"
+    return 1
+  fi
+  url=$(gh pr create --head "$head" "${options[@]}" --title "$title" --body "$body")
+  echo "$url"
+
+  # Not in the description, which becomes a part of the history on master.
+  if [ -n "$conflicts" ]; then
     local file files=""
     while read -r file; do files+="- \`$file\`"$'\n'; done <<<"$conflicts"
-
-    options+=(--draft)
-    body+="
-
-**These files have conflicts**, which are committed as they are. Some may have no conflict markers,
-such as files that don't exist on \`$branch\`:
+    gh pr comment "$url" --body "**These files have conflicts**, which are committed as they are. \
+Some may have no conflict markers, such as files that don't exist on \`$branch\`:
 
 $files
 Resolve them in a new commit, such as \`chore: Resolve conflicts\`:
@@ -115,13 +152,6 @@ git fetch origin
 git switch $head
 \`\`\`"
   fi
-
-  # GitHub doesn't let a workflow push changes to workflows, for example.
-  if ! worktree_git push --quiet origin "HEAD:refs/heads/$head"; then
-    report_manual "Couldn't push the backport of $source to \`$branch\`." "$branch" "$head"
-    return 1
-  fi
-  gh pr create --head "$head" "${options[@]}" --title "$title" --body "$body"
 }
 
 git fetch --quiet origin
@@ -143,15 +173,33 @@ else
   fi
   source=$commit
 fi
-if ! git merge-base --is-ancestor "$commit" origin/master; then
-  report "Can't backport $source, since it isn't on \`master\`."
+if ! git for-each-ref --contains "$commit" --format='%(refname:lstrip=3)' refs/remotes/origin |
+  grep -E "$branches" >/dev/null; then
+  report "Can't backport $source, since it isn't on \`master\` or a Major Branch."
   exit 1
 fi
+
+# Pull requests into Major Branches aren't squashed, so they are copied through their merge commit.
+merge=false
+mainline=()
+tip=$commit
+message=$(git log -1 --format=%B "$commit")
 if git rev-parse --quiet --verify "$commit^2" >/dev/null; then
-  report "Can't backport $source, since it is a merge commit. Backport the commits in it instead."
-  exit 1
+  merge=true
+  mainline=(--mainline 1)
+  tip=$commit^2
+  if [ -z "$number" ]; then
+    report "Can't backport $source, since it is a merge commit. Use the number of its pull request."
+    exit 1
+  fi
+  if ! git merge-base --is-ancestor "$(git merge-base "$tip" origin/master)" "$commit^1"; then
+    report "Can't backport $source, since it merges \`master\`. Backport the changes in it instead."
+    exit 1
+  fi
+  message=$(gh pr view "$number" --json title,number,body \
+    --jq '"\(.title) (#\(.number))\n\n\(.body)"' | tr -d '\r')
 fi
-title=$(git log -1 --format=%s "$commit" | sed -E 's/ \(#[0-9]+\)$//')
+title=$(head -n 1 <<<"$message" | sed -E 's/ \(#[0-9]+\)$//')
 
 worktree=$(mktemp -d)
 trap 'git worktree remove --force "$worktree"' EXIT

@@ -1,11 +1,11 @@
 name: Backport
-# Runs backport.sh for the labels of a merged pull request, such as "backport v1".
+# Runs backport.sh for the labels of a merged pull request, such as "backport v1" or "backport master".
 on:
   # Has no write access for pull requests from forks. GitHub blocks pull_request_target, which has,
   # in public repositories by default.
   pull_request:
     types: [closed, labeled]
-    branches: [master]
+    branches: [master, "v[0-9]+"]
 
 permissions:
   contents: write
@@ -18,7 +18,7 @@ jobs:
     name: Backport
     if: >-
       ${{ github.event.pull_request.merged &&
-      contains(join(github.event.pull_request.labels.*.name), 'backport v') }}
+      contains(join(github.event.pull_request.labels.*.name), 'backport ') }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
@@ -35,7 +35,7 @@ jobs:
           READ_ONLY: ${{ github.event.pull_request.head.repo.full_name != github.repository }}
         run: |
           mapfile -t branches < <(
-            jq --raw-output '.[] | capture("^backport (?<branch>v[0-9]+)$").branch' <<<"$LABELS")
+            jq --raw-output '.[] | capture("^backport (?<branch>master|v[0-9]+)$").branch' <<<"$LABELS")
           if [ ${#branches[@]} = 0 ]; then
             exit
           fi
