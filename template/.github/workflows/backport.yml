@@ -31,19 +31,14 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           NUMBER: ${{ github.event.pull_request.number }}
           LABELS: ${{ toJSON(github.event.pull_request.labels.*.name) }}
-          FORK: ${{ github.event.pull_request.head.repo.full_name != github.repository }}
+          # Then it only says how to do it by hand.
+          READ_ONLY: ${{ github.event.pull_request.head.repo.full_name != github.repository }}
         run: |
           mapfile -t branches < <(
             jq --raw-output '.[] | capture("^backport (?<branch>v[0-9]+)$").branch' <<<"$LABELS")
           if [ ${#branches[@]} = 0 ]; then
             exit
           fi
-          if [ "$FORK" = true ]; then
-            echo "::error::Workflows can't backport pull requests from forks. Run this yourself:" \
-              ".github/scripts/backport.sh $NUMBER ${branches[*]}"
-            exit 1
-          fi
-
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           .github/scripts/backport.sh "$NUMBER" "${branches[@]}"

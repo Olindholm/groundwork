@@ -8,7 +8,8 @@ trap 'rm -rf "$dir"' EXIT
 export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_SYSTEM=/dev/null
 export GIT_AUTHOR_NAME=test GIT_AUTHOR_EMAIL=test@localhost
 export GIT_COMMITTER_NAME=test GIT_COMMITTER_EMAIL=test@localhost
-export GH_LOG=$dir/gh.log MERGE_COMMIT="" GITHUB_ACTIONS=""
+export GH_LOG=$dir/gh.log MERGE_COMMIT="" GITHUB_ACTIONS="" READ_ONLY=""
+export GITHUB_STEP_SUMMARY=$dir/summary
 
 mkdir "$dir/bin"
 cat >"$dir/bin/gh" <<'GH'
@@ -109,6 +110,33 @@ check "conflicts: keeps headings" message_has "origin/$head" "## Summary"
 check "no such branch: comments in a workflow" logged "pr comment 3 --body Can't backport to \`v9\`"
 check "no such branch: fails" test "$status" = 1
 check "no such branch: continues with the next" logged "--base v2"
+
+# What it says to do with only Git, run as it is written.
+GITHUB_ACTIONS=true READ_ONLY=true MERGE_COMMIT=$clean backport 1 v1
+check "read-only, already done: succeeds" test "$status" = 0
+git push --quiet origin --delete "$(head_of "$clean" v1)"
+git fetch --quiet --prune origin
+GITHUB_ACTIONS=true READ_ONLY=true MERGE_COMMIT=$clean backport 1 v1
+check "read-only: fails" test "$status" = 1
+check "read-only: pushes and opens nothing" \
+  test ! -s "$GH_LOG" -a -z "$(git ls-remote origin "$(head_of "$clean" v1)")"
+check "read-only: shows the command" \
+  grep --quiet --line-regexp --fixed-strings ".github/scripts/backport.sh 1 v1" "$dir/summary"
+sed -n '/^git fetch/,/^git push/p' "$dir/summary" >"$dir/manual.sh"
+bash -e "$dir/manual.sh" >/dev/null 2>&1
+git switch --quiet master
+check "read-only: the Git commands work" \
+  message_has "origin/$(head_of "$clean" v1)" "(cherry picked from commit $clean)"
+
+printf '#!/bin/sh\nexit 1\n' >"$dir/origin/hooks/pre-receive"
+chmod +x "$dir/origin/hooks/pre-receive"
+: >"$GH_LOG"
+status=0
+"$script" "$conflict~1" v2 >"$dir/output" 2>&1 || status=$?
+rm "$dir/origin/hooks/pre-receive"
+check "push fails: fails" test "$status" = 1
+check "push fails: says how to do it" printed "git cherry-pick -x $(git rev-parse "$conflict~1")"
+check "push fails: opens nothing" test ! -s "$GH_LOG"
 
 git switch --quiet v1
 # With -x, or it is the same commit as the original if made in the same second.

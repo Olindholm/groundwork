@@ -4,7 +4,8 @@
 # Usage: backport.sh PULL_REQUEST|COMMIT BRANCH...
 # Such as: backport.sh 123 v1, or: backport.sh 1a2b3c4 v1 v2
 #
-# Needs gh, signed in with write access. Your own files and branches are left as they are.
+# Needs gh, signed in with write access. Your own files and branches are left as they are. Without
+# write access, set READ_ONLY=true to only get instructions.
 set -euo pipefail
 
 if [ $# -lt 2 ]; then
@@ -14,12 +15,37 @@ fi
 source=$1
 shift
 
-# Nobody reads the log of a workflow, so it comments on the pull request too.
+# Nobody reads the log of a workflow, so it also uses the summary, and comments on the pull request.
 report() {
   echo "$1" >&2
-  if [ -n "${GITHUB_ACTIONS:-}" ] && [ -n "$number" ]; then
-    gh pr comment "$number" --body "$1"
+  if [ -n "${GITHUB_ACTIONS:-}" ]; then
+    printf '%s\n\n' "$1" >>"$GITHUB_STEP_SUMMARY"
+    if [ -n "$number" ] && [ "${READ_ONLY:-}" != true ]; then
+      gh pr comment "$number" --body "$1"
+    fi
   fi
+}
+
+report_manual() { # REASON BRANCH HEAD
+  report "$1
+
+To do it yourself, with the GitHub CLI:
+
+\`\`\`sh
+.github/scripts/backport.sh ${number:-$commit} $2
+\`\`\`
+
+Or with only Git:
+
+\`\`\`sh
+git fetch origin
+git switch --no-track --create $3 origin/$2
+git cherry-pick -x $commit
+git push --set-upstream origin $3
+\`\`\`
+
+If there are conflicts, resolve them and run \`git cherry-pick --continue\` before pushing. Then open a
+pull request from \`$3\` to \`$2\` on GitHub."
 }
 
 # Without hooks, which could stop conflicts from being committed, for example.
@@ -48,6 +74,13 @@ backport() { # BRANCH
   if git rev-parse --quiet --verify "origin/$head" >/dev/null; then
     echo "Already backported to $branch, on the branch $head."
     return
+  fi
+
+  if [ "${READ_ONLY:-}" = true ]; then
+    echo "::error::Can't backport to $branch without write access, which GitHub doesn't give to" \
+      "pull requests from forks. The summary of this run describes how to do it yourself."
+    report_manual "Can't backport $source to \`$branch\` without write access." "$branch" "$head"
+    return 1
   fi
 
   worktree_git switch --quiet --detach "origin/$branch"
@@ -85,11 +118,7 @@ git switch $head
 
   # GitHub doesn't let a workflow push changes to workflows, for example.
   if ! worktree_git push --quiet origin "HEAD:refs/heads/$head"; then
-    report "Couldn't push the backport to \`$branch\`. If a workflow tried to, run this yourself:
-
-\`\`\`sh
-.github/scripts/backport.sh ${number:-$commit} $branch
-\`\`\`"
+    report_manual "Couldn't push the backport of $source to \`$branch\`." "$branch" "$head"
     return 1
   fi
   gh pr create --head "$head" "${options[@]}" --title "$title" --body "$body"
