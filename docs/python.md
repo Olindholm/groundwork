@@ -96,8 +96,8 @@ The default branch must be named `master`.
    documentation there.
 
 2. Compare `pyproject.toml` with [the one for new packages](../template/pyproject.toml.jinja). The
-   version must be `"0"`, the license the same as you chose, and the extra `dev` must have
-   everything that the checks and the documentation need.
+   version must be `"0"`, the license the same as you chose, and the dependency group `dev` must
+   have everything that the checks and the documentation need. If `dev` is an extra, move it there.
 3. Remove what groundwork replaces, such as other workflows that release the package, and files with
    the version or the changelog.
 4. Review the changes with `git diff`, and open a pull request with a title such as
@@ -148,13 +148,11 @@ uvx copier update
 ```
 
 Changes that the package has made to the files are kept. Overlapping changes become merge conflicts.
-`README.md`, `pyproject.toml`, `src/` and `tests/` are only created, and never updated. On
-`github-pages`, everything is updated.
+Only the code in `src/` and `tests/` is never updated.
 
 If the update changes `github-settings.sh`, run it again after merging.
 
-To change the license, run it with the new one, such as `-d license=MIT`. Change the README and
-`pyproject.toml` by hand.
+To change the license, run it with the new one, such as `-d license=MIT`.
 
 ### If Renovate could not update
 

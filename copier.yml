@@ -71,6 +71,7 @@ _exclude:
   - "[% if type != 'python' %]python-0-check.yml[% endif %]"
   - "[% if type == 'python' %]check.yml[% endif %]"
   - "[% if type != 'python' %]python-1-release.yml[% endif %]"
+  - "[% if type != 'python' %]/docs[% endif %]"
   # Packages in any language, of which Python is the only one so far
   - "[% if type != 'python' %]cliff.toml[% endif %]"
   - "[% if type != 'python' %]/.github/scripts/backport.sh[% endif %]"
@@ -79,10 +80,6 @@ _exclude:
   - "[% if type != 'python' %]commits.yml[% endif %]"
   - "[% if type != 'python' %]new-major-branch.yml[% endif %]"
   - "[% if type != 'python' %]release-pull-request.yml[% endif %]"
+  # The code is only created, and then owned by the package.
   - "[% if type != 'python' or _copier_operation == 'update' %]/src[% endif %]"
   - "[% if type != 'python' or _copier_operation == 'update' %]/tests[% endif %]"
-  - "[% if type != 'python' %]/docs[% endif %]"
-  # Only written once, and then owned by the repository.
-  - "[% if type != 'sphinx-github-pages' and _copier_operation == 'update' %]README.md[% endif %]"
-  - "[% if type != 'sphinx-github-pages' and _copier_operation == 'update' %]pyproject.toml[% endif
-    %]"

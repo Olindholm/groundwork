@@ -29,7 +29,7 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install uv
-      - run: uv pip install --system .[dev]
+      - run: uv pip install --system . --group dev
       - run: mypy .
 
   pytest:
@@ -59,7 +59,7 @@ jobs:
         with:
           python-version: ${{ matrix.python-version }}
       - run: pip install uv
-      - run: uv pip install --system --resolution ${{ matrix.resolution }} .[dev]
+      - run: uv pip install --system --resolution ${{ matrix.resolution }} . --group dev
       - run: pytest --doctest-modules
 
   docs:
@@ -71,7 +71,7 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install uv
-      - run: uv pip install --system .[dev]
+      - run: uv pip install --system . --group dev
       - run: sphinx-build -M html docs/ dist/
 
   # Single check that branch rules can require, so that they don't need to
