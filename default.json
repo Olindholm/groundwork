@@ -4,6 +4,9 @@
   "extends": ["config:recommended"],
   "enabledManagers": ["copier", "pep621", "pip_setup"],
   "constraintsFiltering": "strict",
+  "constraints": {
+    "python": "3.12"
+  },
   "commitMessageLowerCase": "never",
   "packageRules": [
     {
@@ -11,6 +14,19 @@
       "matchDepTypes": ["dependency-groups", "project.optional-dependencies"],
       "groupName": "development tools",
       "semanticCommitType": "chore"
+    },
+    {
+      "description": "Leave the shared development tools to groundwork",
+      "matchManagers": ["pep621"],
+      "matchJsonata": ["managerData.depGroup = 'groundwork'"],
+      "enabled": false
+    },
+    {
+      "description": "Leave the build system to groundwork, except for what a project adds itself",
+      "matchManagers": ["pep621"],
+      "matchDepTypes": ["build-system.requires"],
+      "matchPackageNames": ["setuptools"],
+      "enabled": false
     },
     {
       "description": "Keep the title within 72 characters, which the URL of groundwork exceeds",

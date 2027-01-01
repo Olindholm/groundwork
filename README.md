@@ -22,10 +22,16 @@ Rules for Ruff and mypy are included in all projects, since any project can cont
 ## Change the standard
 
 1. Change the files in [template/](template), or in [sphinx-github-pages/](sphinx-github-pages) for
-   the documentation sites of Python packages, and merge the change to `master`. Leave the versions
-   of the development tools in `pyproject.toml` alone: they are only starting points, which Renovate
-   updates in each project. Changing them here causes merge conflicts.
+   the documentation sites of Python packages, and merge the change to `master`.
 2. Tag it with a new version, e.g. `v0.2.0`. Projects only get tagged versions.
+
+The versions of the development tools are the same in all projects, and are decided here. Renovate
+updates them in a pull request each month, and leaves them alone in the projects. Projects get them
+with the next tagged version.
+
+When you raise the oldest supported version of Python, `requires-python` in
+`template/pyproject.toml.jinja`, also raise `python` under `constraints` in `default.json` and
+`.github/renovate.json`. Otherwise Renovate skips versions that need the newer Python.
 
 The texts of the licenses come from
 [markdown-licenses](https://github.com/IQAndreas/markdown-licenses), as a submodule pinned to a

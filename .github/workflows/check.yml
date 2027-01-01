@@ -10,17 +10,22 @@ permissions:
 
 jobs:
   generate:
-    name: Generate ${{ matrix.type }} project
+    name: Generate ${{ matrix.type }} project (Python ${{ matrix.python-version }})
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
         type: [generic, python]
+        python-version: ["3.12"]
+        # The newest version too, since all packages get the same tools.
+        include:
+          - type: python
+            python-version: "3.14"
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.12"
+          python-version: ${{ matrix.python-version }}
       - run: pip install uv
 
       - name: Generate project

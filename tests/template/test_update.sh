@@ -42,7 +42,8 @@ for type in python generic; do
   sed -i 's/^Example$/Draws charts.\n\n## Usage\n\nRun it./' "$dir/$type/README.md"
   rm "$dir/$type/AGENTS.md"
 done
-sed -i -e 's/^dependencies = \[\]/dependencies = ["numpy>=2"]/' -e 's/"pytest==.*"/"pytest==99.0"/' \
+sed -i -e 's/^dependencies = \[\]/dependencies = ["numpy>=2"]/' \
+  -e 's/^dev = .*/dev = [{ include-group = "groundwork" }, "pytest-asyncio==1.2.0"]/' \
   "$dir/python/pyproject.toml"
 echo "COLOR = 1" >"$dir/python/src/example/__init__.py"
 commit "$dir/python"
@@ -50,7 +51,8 @@ commit "$dir/generic"
 
 # The template changes the same files.
 sed -i 's/^Licensed under/Released under/' "$template/README.md.jinja"
-sed -i 's/^requires-python = .*/requires-python = ">=3.99"/' "$template/pyproject.toml.jinja"
+sed -i -e 's/^requires-python = .*/requires-python = ">=3.99"/' \
+  -e 's/"\(mypy\|pytest\|sphinx\|setuptools\)==.*"/"\1==99.0"/' "$template/pyproject.toml.jinja"
 echo "Be nice." >>"$template/AGENTS.md"
 echo "TEMPLATE = 1" >>"$template/src/[[ package ]]/__init__.py.jinja"
 echo "# TEMPLATE" >>"$template/tests/[[ package ]]/test_import.py.jinja"
@@ -66,7 +68,11 @@ for type in python generic; do
 done
 check "python: pyproject.toml is updated" grep '">=3.99"' "$dir/python/pyproject.toml"
 check "python: pyproject.toml keeps dependencies" grep "numpy>=2" "$dir/python/pyproject.toml"
-check "python: pyproject.toml keeps tool versions" grep "pytest==99.0" "$dir/python/pyproject.toml"
+for tool in mypy pytest sphinx setuptools; do
+  check "python: $tool is updated" grep "\"$tool==99.0\"" "$dir/python/pyproject.toml"
+done
+check "python: pyproject.toml keeps its own tools" \
+  grep '^dev = .*"pytest-asyncio==1.2.0"' "$dir/python/pyproject.toml"
 check "python: code is never updated" not grep -r TEMPLATE "$dir/python/src" "$dir/python/tests"
 check "generic: gets no pyproject.toml" test ! -e "$dir/generic/pyproject.toml"
 
