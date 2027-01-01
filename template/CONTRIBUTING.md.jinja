@@ -150,7 +150,8 @@ always `0`.
 - On `v0`, breaking changes release a minor version instead, since nothing is stable yet.
 
 Check the title before merging. It can't be corrected afterwards without rewriting history, and a
-forgotten `!` would release a breaking change as a minor or patch version.
+forgotten `!` would release a breaking change as a minor or patch version. Only the notes can be
+[corrected](#correcting-release-notes) after the release.
 
 ### Releasing
 
@@ -186,19 +187,19 @@ _2026-01-31_
 - Close files after reading them (#12)
 ```
 
-Everything else is still generated. Versions from before the release model was adopted have no
+Everything else is still generated. Versions from before the package used groundwork have no
 generated notes, and can be added in the same way. They are shown after the generated ones.
 
 - Order the versions from newest to oldest, each only once. Each must have a tag, or be older than
   all generated versions. Otherwise the documentation can't be built, which fails the checks.
 - Commit the change before building the documentation to look at it. Until then, the latest release
   can still be shown as unreleased.
-- Use `docs:` in the title to release the corrected page, or `docs(repo):` to let it wait for the
-  next release. The documentation of earlier versions isn't changed.
+- Use `docs:` in the title, since the corrected page is only published with a release. The
+  documentation of earlier versions isn't changed.
 
-This only changes the changelog page. Edit the notes on GitHub there, if they should change too. The
-notes of future versions are always generated, so correct those by
-[choosing another title](#choosing-a-type) before merging.
+This only changes the changelog page. To also correct the release on GitHub, edit it there. The
+notes of future versions are always generated, so check [the title](#choosing-a-type) before
+merging.
 
 ### Starting a new major version
 

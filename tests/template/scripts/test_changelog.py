@@ -344,7 +344,7 @@ def test_versions_before_the_release_model_are_after_the_generated_ones(
     # There is no tag for v1.2.0.
     write_notes(adopted, "v1.3.0", "v1.2.0")
     adopted.git("add", "--all")
-    adopted.commit("docs(repo): Add older versions to the changelog")
+    adopted.commit("chore: Add older versions to the changelog")
     older = [*corrected("v1.3.0"), *corrected("v1.2.0")]
     feature = ["Features", "* Add colors (#2)"]
     assert page(adopted) == ["Changelog", "Unreleased", *feature, *older]
@@ -410,7 +410,15 @@ def test_version_that_is_not_released_without_any_releases(package: Repository) 
 
 def test_heading_that_is_not_a_version(package: Repository) -> None:
     write_notes(package, "1.0.0")
-    assert_invalid(package, '"1.0.0" isn\'t a version such as v1.2.3.')
+    assert_invalid(package, '"1.0.0" must be written like "## v1.2.3".')
+
+
+@pytest.mark.parametrize("heading", ["# v9.0.0", "### v9.0.0", "# 9.0.0"])
+def test_version_in_a_heading_of_another_level(package: Repository, heading: str) -> None:
+    write_notes(package, "v1.0.0")
+    with (package.path / "docs" / "changelog.md").open("a", encoding="utf-8") as file:
+        file.write(f"\n{heading}\n\nSome text.\n")
+    assert_invalid(package, f'"{heading}" must be written like "## v1.2.3".')
 
 
 def test_all_problems_are_listed(package: Repository) -> None:

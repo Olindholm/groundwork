@@ -15,6 +15,7 @@ from contextlib import chdir
 from dataclasses import dataclass
 from pathlib import Path
 
+# Both are dependencies of myst-parser, which reads the page.
 from markdown_it import MarkdownIt
 from mdit_py_plugins.front_matter import front_matter_plugin
 from release import Release, git, parse_version, version_tags
@@ -24,7 +25,8 @@ from sphinx.errors import ExtensionError
 
 ROOT = Path(__file__).parents[1]
 PAGE = "changelog"
-VERSION = r"v(0|[1-9][0-9]*)(\.(0|[1-9][0-9]*)){2}"
+# Without leading zeros, so that each version can only be written in one way.
+VERSION_PATTERN = r"v(0|[1-9][0-9]*)(\.(0|[1-9][0-9]*)){2}"
 
 
 def find_git_cliff() -> str | None:
@@ -61,15 +63,22 @@ def find_release(tag: str) -> Commit:
 
 
 def split_page(page: str) -> tuple[str, list[tuple[str, str]]]:
-    """Returns what is above the versions in the changelog page, and the section of each version."""
+    """Returns what is above the versions in the changelog page, and the section of each version.
+
+    A version in a heading of another level is returned with its number signs, and isn't valid.
+    """
     lines = page.split("\n")
     # Finds only real headings, and not for example those in code blocks.
     tokens = MarkdownIt().use(front_matter_plugin).parse(page)
-    headings = [
-        (token.map[0], tokens[index + 1].content)
-        for index, token in enumerate(tokens)
-        if token.type == "heading_open" and token.tag == "h2" and token.level == 0 and token.map
-    ]
+    headings = []
+    for index, token in enumerate(tokens):
+        if token.type == "heading_open" and token.level == 0 and token.map:
+            start = token.map[0]
+            text = tokens[index + 1].content
+            if token.tag == "h2":
+                headings.append((start, text))
+            elif re.match(r"v?[0-9]+\.[0-9]+\.[0-9]+", text):
+                headings.append((start, lines[start]))
     # Each section ends where the next one starts.
     starts = [start for start, _ in headings] + [len(lines)]
     sections = [
@@ -82,13 +91,12 @@ def split_page(page: str) -> tuple[str, list[tuple[str, str]]]:
 class History:
     """The releases of a package."""
 
-    def __init__(self, written: dict[str, str]) -> None:
+    def __init__(self, sections: list[tuple[str, str]]) -> None:
         """Finds all releases, from the newest version to the oldest.
 
         Args:
-            written: The sections that replace the generated ones, by version.
+            sections: The versions that are written in the changelog page, with their sections.
         """
-        self.written = written
         tags = sorted(version_tags(), key=parse_version, reverse=True)
         self.releases = {tag: find_release(tag) for tag in tags}
         # Older releases are from before the release model was adopted.
@@ -97,9 +105,13 @@ class History:
             for tag, release in self.releases.items()
             if git("ls-tree", "--name-only", release.hash, "cliff.toml")
         ]
+        if problems := self.find_problems([heading for heading, _ in sections]):
+            lines = ["The versions in docs/changelog.md must be corrected:", *problems]
+            raise ExtensionError("\n- ".join(lines))
+        self.written = dict(sections)
 
     def is_released(self, version: str) -> bool:
-        """Returns whether a version is released, also if it is too old to have a tag."""
+        """Returns whether a version has a tag, or is so old that it can't be a future release."""
         if version in self.releases:
             return True
         # Nothing may be generated yet, but everything from now on is newer than the newest tag.
@@ -108,9 +120,9 @@ class History:
 
     def find_problems(self, headings: list[str]) -> list[str]:
         """Returns what is wrong with the versions that are written in the changelog page."""
-        versions = [heading for heading in headings if re.fullmatch(VERSION, heading)]
+        versions = [heading for heading in headings if re.fullmatch(VERSION_PATTERN, heading)]
         problems = [
-            f'"{heading}" isn\'t a version such as v1.2.3.'
+            f'"{heading}" must be written like "## v1.2.3".'
             for heading in headings
             if heading not in versions
         ]
@@ -118,8 +130,8 @@ class History:
             if version in versions[:index]:
                 problems.append(f"{version} is there more than once.")
                 continue
-            above = versions[max(index - 1, 0)]
-            if parse_version(version) > parse_version(above):
+            above = versions[index - 1] if index else None
+            if above and parse_version(version) > parse_version(above):
                 problems.append(f"{version} must be above {above}, since it is newer.")
             if not self.is_released(version):
                 problems.append(f"{version} isn't released, since it has no tag.")
@@ -208,11 +220,7 @@ def changelog(version: str | None, page: str) -> str:
     """
     introduction, sections = split_page(page)
     if has_history():
-        history = History(dict(sections))
-        if problems := history.find_problems([heading for heading, _ in sections]):
-            lines = ["The versions in docs/changelog.md must be corrected:", *problems]
-            raise ExtensionError("\n- ".join(lines))
-        text = history.changelog(f"v{version}" if version else None)
+        text = History(sections).changelog(f"v{version}" if version else None)
     elif version:
         raise ExtensionError("The changelog of a release needs the full Git history.")
     else:
