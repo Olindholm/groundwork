@@ -1,4 +1,7 @@
-"""Tests the changelog page, by building the documentation of packages with a made-up history."""
+"""Tests the changelog page, by building the documentation of packages with a made-up history.
+
+Also tests the command that prepares a correction of it.
+"""
 
 import shutil
 import subprocess
@@ -438,6 +441,133 @@ def test_headings_in_code_are_not_versions(package: Repository) -> None:
     package.git("add", "--all")
     package.commit("docs: Correct the changelog (#2)")
     assert page(package)[-1].strip() == "## v3.0.0"
+
+
+# Preparing a correction
+
+
+def correct(package: Repository, version: str) -> tuple[int, str]:
+    """Runs the command that prepares a correction, and returns the exit status and the error."""
+    result = subprocess.run(
+        [sys.executable, "scripts/changelog.py", version],
+        check=False,
+        stderr=subprocess.PIPE,
+        encoding="utf-8",
+        cwd=package.path,
+        env=package.environment | {"PYTHONUTF8": "1", "PYTHONDONTWRITEBYTECODE": "1"},
+    )
+    return result.returncode, result.stderr
+
+
+def read_file(package: Repository) -> str:
+    """Returns docs/changelog.md, with the line endings that it has."""
+    return (package.path / "docs" / "changelog.md").read_bytes().decode()
+
+
+def release_fixes(package: Repository) -> None:
+    """Releases v1.0.1, v1.0.2 and v1.0.3, each with a fix."""
+    for patch, title in enumerate(["Close files", "Lock files", "Sort files"], start=1):
+        today(package, f"2026-01-0{patch + 1}")
+        package.commit(f"fix: {title} (#{patch + 1})")
+        package.git("tag", f"v1.0.{patch}")
+
+
+def test_prepared_correction_gives_the_same_page(package: Repository) -> None:
+    release_fixes(package)
+    package.commit(
+        "feat!: Rename the flag (#5)", "BREAKING CHANGE: Use this:\n\n## v9.9.9\n\n--new"
+    )
+    package.git("tag", "v2.0.0")
+    before = read_file(package)
+    pages = [build(package, "2.0.1")]
+    for version in ["v2.0.0", "v1.0.2"]:
+        assert correct(package, version) == (0, "")
+        pages.append(build(package, "2.0.1"))
+    assert pages[0][0] == 0
+    assert pages == [pages[0]] * 3
+    assert read_file(package).startswith(before)
+    assert read_file(package).endswith("\n\n- Lock files (#3)\n")
+
+
+LOCK_FILES = "## v1.0.2\n\n_2026-01-03_\n\n### Bug Fixes\n\n- Lock files (#3)\n"
+
+
+@pytest.mark.parametrize("newline", ["\n", "\r\n"])
+@pytest.mark.parametrize(
+    ("above", "below"),
+    [
+        ("# Changelog\n\n", ""),
+        ("# Changelog\n\n", "## v1.0.1\n\nOld.\n\n## v1.0.0\n\nOldest.\n"),
+        ("# Changelog\n\n## v1.0.3\n\nNew.  \n\n\n", "## v1.0.1\n* Old.\n"),
+        ("# Changelog\n\n## v1.0.3\n\n```sh\n## v1.0.0\n```\n\n", ""),
+    ],
+)
+def test_prepared_correction_only_adds_its_section_in_order(
+    package: Repository, newline: str, above: str, below: str
+) -> None:
+    release_fixes(package)
+    page = f"{above}{below}" if below else above.removesuffix("\n")
+    (package.path / "docs" / "changelog.md").write_bytes(page.replace("\n", newline).encode())
+    assert correct(package, "v1.0.2") == (0, "")
+    section = f"{LOCK_FILES}\n" if below else LOCK_FILES
+    assert read_file(package) == f"{above}{section}{below}".replace("\n", newline)
+    assert build(package)[0] == 0
+
+
+@pytest.mark.parametrize("end", ["", "\n", "\n\n"])
+def test_prepared_correction_is_separated_from_what_is_above(package: Repository, end: str) -> None:
+    release_fixes(package)
+    (package.path / "docs" / "changelog.md").write_bytes(f"# Changelog{end}".encode())
+    assert correct(package, "v1.0.2") == (0, "")
+    assert read_file(package) == f"# Changelog\n\n{LOCK_FILES}"
+
+
+def assert_refused(package: Repository, version: str, reason: str) -> None:
+    """Checks that a correction can't be prepared, and that nothing is changed."""
+    before = read_file(package)
+    status, error = correct(package, version)
+    assert status != 0
+    assert reason in error
+    assert "Traceback" not in error
+    assert read_file(package) == before
+
+
+def test_correction_of_a_version_that_is_already_written(package: Repository) -> None:
+    write_notes(package, "v1.0.0")
+    assert_refused(package, "v1.0.0", "v1.0.0 is already in docs/changelog.md.")
+
+
+@pytest.mark.parametrize("version", ["v1.0.1", "v0.5.0"])
+def test_correction_of_a_version_that_is_not_released(package: Repository, version: str) -> None:
+    assert_refused(package, version, f"{version} isn't released, since it has no tag.")
+
+
+def test_correction_of_a_version_before_the_release_model(adopted: Repository) -> None:
+    release(adopted, "1.4.0")
+    assert_refused(adopted, "v1.3.0", "v1.3.0 has no generated notes")
+
+
+@pytest.mark.parametrize("version", ["1.0.0", "v1", "v1.0.0-rc1", "v01.0.0"])
+def test_correction_of_something_that_is_not_a_version(package: Repository, version: str) -> None:
+    assert_refused(package, version, f'"{version}" must be written like "v1.2.3".')
+
+
+def test_correction_when_the_written_versions_are_invalid(package: Repository) -> None:
+    release_fixes(package)
+    write_notes(package, "v1.0.1", "v1.0.3")
+    assert_refused(package, "v1.0.2", "v1.0.3 must be above v1.0.1, since it is newer.")
+
+
+def test_correction_without_the_full_history(package: Repository, tmp_path: Path) -> None:
+    clone = tmp_path / "clone"
+    package.git("clone", "--quiet", "--depth=1", package.path.as_uri(), str(clone))
+    package.path = clone
+    assert_refused(package, "v1.0.0", "full Git history")
+
+
+def test_correction_when_git_cliff_fails(package: Repository) -> None:
+    (package.path / "cliff.toml").write_text("invalid", encoding="utf-8")
+    assert_refused(package, "v1.0.0", "git-cliff")
 
 
 # Without the full history
