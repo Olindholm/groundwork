@@ -174,8 +174,8 @@ git merge origin/v1
 ### Correcting release notes
 
 If the notes of a version that is already released are wrong or unclear, add its generated notes to
-`docs/changelog.md` with this command. It needs the development dependencies and all tags, which
-`git fetch --tags` gets:
+`docs/changelog.md` with this command. It needs the development dependencies, the full history, and
+all tags, which `git fetch --tags` gets:
 
 ```sh
 python scripts/changelog.py v1.4.0

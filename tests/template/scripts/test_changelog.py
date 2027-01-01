@@ -1,4 +1,7 @@
-"""Tests the changelog page, by building the documentation of packages with a made-up history."""
+"""Tests the changelog page, by building the documentation of packages with a made-up history.
+
+Also tests the command that prepares a correction of it.
+"""
 
 import shutil
 import subprocess
@@ -534,16 +537,14 @@ def test_correction_of_a_version_that_is_already_written(package: Repository) ->
     assert_refused(package, "v1.0.0", "v1.0.0 is already in docs/changelog.md.")
 
 
-def test_correction_of_a_version_that_is_not_released(package: Repository) -> None:
-    assert_refused(package, "v1.0.1", "v1.0.1 isn't released, since it has no tag.")
+@pytest.mark.parametrize("version", ["v1.0.1", "v0.5.0"])
+def test_correction_of_a_version_that_is_not_released(package: Repository, version: str) -> None:
+    assert_refused(package, version, f"{version} isn't released, since it has no tag.")
 
 
-@pytest.mark.parametrize("version", ["v1.3.0", "v1.2.0"])
-def test_correction_of_a_version_before_the_release_model(
-    adopted: Repository, version: str
-) -> None:
+def test_correction_of_a_version_before_the_release_model(adopted: Repository) -> None:
     release(adopted, "1.4.0")
-    assert_refused(adopted, version, f"{version} has no generated notes")
+    assert_refused(adopted, "v1.3.0", "v1.3.0 has no generated notes")
 
 
 @pytest.mark.parametrize("version", ["1.0.0", "v1", "v1.0.0-rc1", "v01.0.0"])

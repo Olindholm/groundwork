@@ -185,6 +185,17 @@ class History:
         text = self.notes(parse_version(version)[0], commit, version)
         return f"## {version}\n\n_{commit.date}_\n\n{text}\n"
 
+    def section_to_correct(self, version: str) -> str:
+        """Returns the generated section of a release, if it can be added to the changelog page."""
+        if version in self.written:
+            raise ExtensionError(f"{version} is already in docs/changelog.md.")
+        if version not in self.releases:
+            raise ExtensionError(f"{version} isn't released, since it has no tag.")
+        if version not in self.generated:
+            reason = "since it is from before the package used groundwork"
+            raise ExtensionError(f"{version} has no generated notes, {reason}.")
+        return self.release_section(version, self.releases[version])
+
     def unreleased_section(self, major: int, commit: Commit) -> str:
         """Returns the section of what isn't released yet."""
         changed = "There are also uncommitted changes.\n\n" if git("status", "--porcelain") else ""
@@ -277,15 +288,7 @@ def prepare_correction(version: str) -> None:
         page = file.read()
     if not has_history():
         raise ExtensionError("A correction needs the full Git history.")
-    history = History(split_page(page)[1])
-    if version in history.written:
-        raise ExtensionError(f"{version} is already in docs/changelog.md.")
-    if not history.is_released(version):
-        raise ExtensionError(f"{version} isn't released, since it has no tag.")
-    if version not in history.generated:
-        reason = "since it is from before the package used groundwork"
-        raise ExtensionError(f"{version} has no generated notes, {reason}.")
-    section = history.release_section(version, history.releases[version])
+    section = History(split_page(page)[1]).section_to_correct(version)
     corrected = add_section(page, version, section)
     with path.open("w", encoding="utf-8", newline="") as file:
         file.write(corrected)
