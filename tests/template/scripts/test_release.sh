@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Tests what release.sh decides, in a temporary repository. Needs jq, and pipx or GIT_CLIFF.
+# Tests what release.py decides, in a temporary repository. Needs pipx or GIT_CLIFF.
 set -euo pipefail
 
 template=$(cd "$(dirname "$0")/../../../template" && pwd)
@@ -14,7 +14,7 @@ cp "$template/cliff.toml" .
 git add cliff.toml
 
 failed=0
-release() { "$template/.github/scripts/release.sh" "$@"; }
+release() { python3 "$template/scripts/release.py" "$@"; }
 commit() { git commit --quiet --allow-empty "${@/#/--message=}"; }
 fail() {
   echo "FAIL $1"

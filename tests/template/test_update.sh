@@ -33,6 +33,9 @@ update() { # DIRECTORY [OPTION...]
 
 git clone --quiet "$root" "$dir/groundwork"
 template=$dir/groundwork/template
+# As in earlier versions, where a shell script decided on releases.
+mv "$template/scripts/release.py" "$template/.github/scripts/release.sh"
+commit "$dir/groundwork"
 git -C "$dir/groundwork" tag v100.0.0
 generate python
 generate generic
@@ -50,6 +53,8 @@ commit "$dir/python"
 commit "$dir/generic"
 
 # The template changes the same files.
+mkdir -p "$template/scripts"
+mv "$template/.github/scripts/release.sh" "$template/scripts/release.py"
 sed -i 's/^Licensed under/Released under/' "$template/README.md.jinja"
 sed -i -e 's/^requires-python = .*/requires-python = ">=3.99"/' \
   -e 's/"\(mypy\|pytest\|sphinx\|setuptools\)==.*"/"\1==99.0"/' "$template/pyproject.toml.jinja"
@@ -74,6 +79,10 @@ done
 check "python: pyproject.toml keeps its own tools" \
   grep '^dev = .*"pytest-asyncio==1.2.0"' "$dir/python/pyproject.toml"
 check "python: code is never updated" not grep -r TEMPLATE "$dir/python/src" "$dir/python/tests"
+check "python: gets new scripts" test -e "$dir/python/scripts/release.py"
+check "python: scripts that the template removed are removed" \
+  test ! -e "$dir/python/.github/scripts/release.sh"
+check "generic: gets no scripts for releases" test ! -e "$dir/generic/scripts"
 check "generic: gets no pyproject.toml" test ! -e "$dir/generic/pyproject.toml"
 
 commit "$dir/python"

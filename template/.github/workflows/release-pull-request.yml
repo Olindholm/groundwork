@@ -44,21 +44,21 @@ jobs:
             exit
           fi
 
-          version=$(.github/scripts/release.sh version "$branch" "origin/$branch" master)
+          version=$(python3 scripts/release.py version "$branch" "origin/$branch" master)
           if [ -z "$version" ]; then
             echo "Nothing to release."
             exit
           fi
 
           {
-            if blocked=$(.github/scripts/release.sh check "$branch" "origin/$branch" master); then
+            if blocked=$(python3 scripts/release.py check "$branch" "origin/$branch" master); then
               echo "Merge this to release $version."
             else
               echo "> [!WARNING]"
               sed 's/^/> /' <<<"$blocked"
             fi
             echo
-            .github/scripts/release.sh notes "$branch" "origin/$branch" master
+            python3 scripts/release.py notes "$branch" "origin/$branch" master
           } > "$RUNNER_TEMP/body.md"
 
           number=$(gh pr list --head master --base "$branch" --json number,isCrossRepository \

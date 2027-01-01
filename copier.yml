@@ -75,7 +75,7 @@ _exclude:
   # Packages in any language, of which Python is the only one so far
   - "[% if type != 'python' %]cliff.toml[% endif %]"
   - "[% if type != 'python' %]/.github/scripts/cherry-pick.sh[% endif %]"
-  - "[% if type != 'python' %]/.github/scripts/release.sh[% endif %]"
+  - "[% if type != 'python' %]/scripts[% endif %]"
   - "[% if type != 'python' %]cherry-pick.yml[% endif %]"
   - "[% if type != 'python' %]commits.yml[% endif %]"
   - "[% if type != 'python' %]new-major-branch.yml[% endif %]"
