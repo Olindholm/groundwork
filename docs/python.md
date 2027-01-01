@@ -64,7 +64,7 @@ release, are applied with a script in the project. Run it as an administrator of
 ## Add it to PyPI
 
 Add a [trusted publisher](https://docs.pypi.org/trusted-publishers/) on PyPI, with the workflow
-`python-1-release.yml` and the environment `pypi`. For a new package, add a
+`python-release.yml` and the environment `pypi`. For a new package, add a
 [pending publisher](https://docs.pypi.org/trusted-publishers/creating-a-project-through-oidc/),
 which creates the package with its first release.
 
