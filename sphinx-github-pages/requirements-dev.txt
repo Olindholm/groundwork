@@ -1,8 +1,8 @@
 # Pytest
-pytest==8.4.2
+pytest==9.2.0
 # Ruff
-ruff==0.14.4
-pytest-ruff==0.5
+ruff==0.17.8
+pytest-ruff==0.6
 # Mypy
-mypy==1.18.2
-pytest-mypy==1.0.1
+mypy==2.5.0
+pytest-mypy==1.1.0
