@@ -1,8 +1,9 @@
 name: Backport
+# Runs backport.sh for the labels of a merged pull request, such as "backport v1".
 on:
-  # Has write access, also for pull requests from forks. That is safe here, since it only runs once
-  # they are merged, and never runs any code from them.
-  pull_request_target:
+  # Has no write access for pull requests from forks. GitHub blocks pull_request_target, which has,
+  # in public repositories by default.
+  pull_request:
     types: [closed, labeled]
     branches: [master]
 
@@ -29,7 +30,15 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           NUMBER: ${{ github.event.pull_request.number }}
-          TITLE: ${{ github.event.pull_request.title }}
-          COMMIT: ${{ github.event.pull_request.merge_commit_sha }}
           LABELS: ${{ toJSON(github.event.pull_request.labels.*.name) }}
-        run: .github/scripts/backport.sh
+          # Then it only says how to do it by hand.
+          READ_ONLY: ${{ github.event.pull_request.head.repo.full_name != github.repository }}
+        run: |
+          mapfile -t branches < <(
+            jq --raw-output '.[] | capture("^backport (?<branch>v[0-9]+)$").branch' <<<"$LABELS")
+          if [ ${#branches[@]} = 0 ]; then
+            exit
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          .github/scripts/backport.sh "$NUMBER" "${branches[@]}"

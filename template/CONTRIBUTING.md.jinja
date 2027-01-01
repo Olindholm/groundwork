@@ -179,9 +179,22 @@ package is made the same way, with either `v0` or `v1`. Until then, nothing is r
 
 ### Fixing an older release
 
-Fix the bug on `master` first, and add a label such as `backport v1` to the pull request, before or
-after merging it. This opens a pull request that copies the fix to that Major Branch. If there are
-conflicts, it is a draft that says how to resolve them.
+Fix the bug on `master` first. Then copy it to a Major Branch, with the number of the pull request
+or with a commit:
+
+```sh
+.github/scripts/backport.sh 123 v1
+.github/scripts/backport.sh 1a2b3c4 v1
+```
+
+This opens a pull request to that Major Branch, and merging it releases the fix. If there are
+conflicts, it is a draft that says how to resolve them. Your own files and branches aren't changed.
+
+Instead of running the script, you can add a label such as `backport v1` to the pull request with
+the fix, before or after merging it. A workflow then runs the script, except for pull requests from
+forks, which GitHub gives no write access.
+
+This also works for the newest Major Branch, to release a fix without everything else on `master`.
 
 If the bug is no longer on `master`, open a pull request with the fix directly to the Major Branch.
 There, every commit counts and not only the title, so give the fix a single `fix:` commit and use
