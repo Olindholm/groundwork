@@ -38,9 +38,9 @@ check() { # NAME COMMAND...
   shift
   if "$@"; then echo "ok   $name"; else echo "FAIL $name"; failed=1; fi
 }
-apply() { # TYPE [DOCS]
+apply() { # TYPE
   : >"$GH_LOG"
-  printf 'docs: %s\ntype: %s\n' "${2:-false}" "$1" >"$dir/repo/.copier-answers.yml"
+  printf 'type: %s\n' "$1" >"$dir/repo/.copier-answers.yml"
   "$dir/repo/.github/scripts/github-settings.sh" >/dev/null 2>&1
 }
 # shellcheck disable=SC2329 # Called through check.
@@ -53,6 +53,7 @@ check "generic: no merge commits" sent "repos/owner/example -F allow_squash_merg
 check "generic: replaces its own ruleset" sent "PUT repos/owner/example/rulesets/7"
 check "generic: allows direct pushes" not sent '"pull_request"'
 check "generic: no Major Branches" not sent "Major Branches"
+check "generic: no documentation site" not sent "pages"
 
 apply python
 check "python: allows merge commits" sent "allow_merge_commit=true"
@@ -63,17 +64,14 @@ check "python: workflows can open pull requests" sent "can_approve_pull_request_
 check "python: creates the environment for PyPI" sent "PUT repos/owner/example/environments/pypi"
 check "python: Major Branches can release to PyPI" \
   sent "environments/pypi/deployment-branch-policies -f name=v[0-9]* -f type=branch"
-check "python: no site without documentation" not sent "pages"
-
-apply python true
-check "docs: protects github-pages" sent "refs/heads/github-pages"
-check "docs: keeps GitHub Pages" sent "PUT repos/owner/example/pages -f build_type=workflow"
-check "docs: keeps the environment" not sent "PUT repos/owner/example/environments/github-pages"
-check "docs: Major Branches can deploy" \
+check "python: protects github-pages" sent "refs/heads/github-pages"
+check "python: keeps GitHub Pages" sent "PUT repos/owner/example/pages -f build_type=workflow"
+check "python: keeps the environment" not sent "PUT repos/owner/example/environments/github-pages"
+check "python: Major Branches can deploy" \
   sent "environments/github-pages/deployment-branch-policies -f name=v[0-9]* -f type=branch"
-check "docs: doesn't add a pattern twice" not sent "-f name=github-pages"
+check "python: doesn't add a pattern twice" not sent "-f name=github-pages"
 
-POLICY=null apply python true
+POLICY=null apply python
 check "leaves environments that allow all branches" not sent "deployment-branch-policies"
 check "leaves other rulesets alone" not sent "rulesets/8"
 

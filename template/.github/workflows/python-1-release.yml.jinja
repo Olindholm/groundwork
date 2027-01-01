@@ -53,7 +53,6 @@ jobs:
           path: |
             dist/*.tar.gz
             dist/*.whl
-[%- if docs %]
 
       - name: Build documentation
         run: |
@@ -65,7 +64,6 @@ jobs:
         with:
           name: docs
           path: docs-*.tar.gz
-[%- endif %]
 
   publish-github:
     name: Publish to GitHub
@@ -118,7 +116,6 @@ jobs:
           name: package
           path: dist/
       - uses: pypa/gh-action-pypi-publish@release/v1
-[%- if docs %]
 
   # The site is built from the documentation of all releases, so this release must be published first.
   # See the README of the github-pages branch.
@@ -130,4 +127,3 @@ jobs:
       pages: write
       id-token: write
     uses: Olindholm/[[ name ]]/.github/workflows/deploy.yml@github-pages
-[%- endif %]

@@ -40,9 +40,8 @@ jobs:
       # Without it, the release can't even start.
       - name: Verify that the documentation site has a branch
         run: |
-          if grep --quiet '^docs: true' .copier-answers.yml &&
-            ! git rev-parse --quiet --verify origin/github-pages >/dev/null; then
-            echo "::error::Create the branch github-pages first, as described in groundwork"
+          if ! git rev-parse --quiet --verify origin/github-pages >/dev/null; then
+            echo "::error::Create the branch github-pages first: https://github.com/Olindholm/groundwork/blob/master/docs/python.md#create-the-documentation-site"
             exit 1
           fi
 
