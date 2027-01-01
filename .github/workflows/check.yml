@@ -35,6 +35,15 @@ jobs:
         working-directory: ../example
         run: uvx pre-commit run --all-files --show-diff-on-failure
 
+      # Only runs on commit messages, and not on files as above.
+      - name: Check a commit message
+        working-directory: ../example
+        env:
+          MESSAGE: "${{ matrix.type == 'python' && 'feat: Add colors' || 'Add colors' }}"
+        run: |
+          echo "$MESSAGE" > ../message
+          uvx pre-commit run committed --hook-stage commit-msg --commit-msg-filename ../message
+
       - name: Type check and test
         if: ${{ matrix.type == 'python' }}
         working-directory: ../example
@@ -42,3 +51,35 @@ jobs:
           uv pip install --system .[dev]
           mypy .
           pytest --doctest-modules
+
+      - name: Build documentation
+        if: ${{ matrix.type == 'python' }}
+        working-directory: ../example
+        run: |
+          PACKAGE_VERSION=1.2.3 sphinx-build -M html docs/ dist/ --fail-on-warning
+          tar -C dist/ -czf ../docs-1.2.3.tar.gz doctrees html
+
+      # Goes on a branch of its own in the same repository.
+      - name: Generate and test documentation site
+        if: ${{ matrix.type == 'python' }}
+        run: |
+          uvx copier copy --defaults --vcs-ref=HEAD -d name=example -d type=sphinx-github-pages \
+            . ../site
+          cd ../site
+          pip install -r requirements-dev.txt
+          pytest
+          mkdir ../archives
+          mv ../docs-1.2.3.tar.gz ../archives
+          python build_docs_site.py ../archives ../built
+          grep "1.2.3" ../built/latest/index.html
+          test -f ../built/v1.2.3/_api/example/index.html
+
+  release:
+    name: Test release scripts
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - run: tests/template/scripts/test_release.sh
+      - run: tests/template/scripts/test_backport.sh
+      - run: tests/template/scripts/test_github_settings.sh
+      - run: shellcheck template/.github/scripts/*.sh tests/template/scripts/*.sh

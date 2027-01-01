@@ -6,7 +6,6 @@ repos:
   - repo: https://github.com/pre-commit/pre-commit-hooks
     rev: v6.0.0
     hooks:
-      - id: check-merge-conflict
       - id: check-json
         exclude: ^\.vscode/ # Has comments, which JSON doesn't allow.
       - id: check-toml
@@ -15,6 +14,16 @@ repos:
       - id: mixed-line-ending
         args: [--fix=lf]
       - id: trailing-whitespace
+
+  # Unlike check-merge-conflict, finds conflicts that are already committed, without also finding
+  # headings in reStructuredText, which can be underlined with "=======".
+  - repo: local
+    hooks:
+      - id: merge-conflicts
+        name: check for merge conflicts
+        language: pygrep
+        entry: ^(<<<<<<<|>>>>>>>)( |$)
+        types: [text]
 
   # Prettier has no maintained repository for pre-commit.
   - repo: local
@@ -69,3 +78,8 @@ repos:
     rev: v1.1.12
     hooks:
       - id: committed
+[%- if type == 'python' %]
+        # Git's own messages for merges don't follow Conventional Commits.
+        entry:
+          bash -c 'git rev-parse --quiet --verify MERGE_HEAD >/dev/null || exec "$@"' -- committed
+[%- endif %]

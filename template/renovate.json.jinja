@@ -1,0 +1,13 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": [
+    "github>Olindholm/groundwork"
+  ],
+[%- if type == 'python' %]
+  "baseBranchPatterns": [
+    "$default",
+    "github-pages"
+  ],
+[%- endif %]
+  "semanticCommits": "[% if type == 'python' %]enabled[% else %]disabled[% endif %]"
+}

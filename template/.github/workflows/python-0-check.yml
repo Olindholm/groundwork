@@ -4,6 +4,8 @@ on:
     branches: [master]
   pull_request:
     types: [opened, synchronize, reopened]
+  # Used by "Python Release".
+  workflow_call: {}
 
 permissions:
   contents: read
@@ -59,7 +61,6 @@ jobs:
       - run: pip install uv
       - run: uv pip install --system --resolution ${{ matrix.resolution }} .[dev]
       - run: pytest --doctest-modules
-[%- if docs %]
 
   docs:
     name: Build Documentation
@@ -72,7 +73,6 @@ jobs:
       - run: pip install uv
       - run: uv pip install --system .[dev]
       - run: sphinx-build -M html docs/ dist/
-[%- endif %]
 
   # Single check that branch rules can require, so that they don't need to
   # list every matrix combination.
@@ -80,7 +80,7 @@ jobs:
     name: CI Passed
     # Must always run: a skipped job counts as passing for required checks.
     if: ${{ always() }}
-    needs: [lint, mypy, pytest[% if docs %], docs[% endif %]]
+    needs: [lint, mypy, pytest, docs]
     runs-on: ubuntu-latest
     steps:
       - name: Verify that all jobs succeeded
