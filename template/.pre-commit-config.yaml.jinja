@@ -48,7 +48,9 @@ repos:
     rev: v1.12.11
     hooks:
       - id: tombi-format
-        exclude: (^|/)uv\.lock$ # Written by uv, in its own format.
+        exclude: &uv-lock (^|/)uv\.lock$ # Written by uv, in its own format.
+      - id: tombi-lint
+        exclude: *uv-lock
 
   - repo: https://github.com/DavidAnson/markdownlint-cli2
     rev: v0.25.0

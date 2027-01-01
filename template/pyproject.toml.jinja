@@ -3,10 +3,13 @@ name = "[[ name ]]"
 version = "0"  # Set when releasing.
 description = "[[ description ]]"
 readme = "README.md"
+requires-python = ">=3.12"
 license = "[[ license ]]"
 license-files = ["LICENSE.md"]
-requires-python = ">=3.12"
 dependencies = []
+
+[project.urls]
+Documentation = "https://olindholm.github.io/[[ name ]]/"
 
 [project.optional-dependencies]
 dev = [
@@ -20,18 +23,15 @@ dev = [
   "sphinx-rtd-theme==3.0.2",
 ]
 
-[project.urls]
-Documentation = "https://olindholm.github.io/[[ name ]]/"
-
 [build-system]
 requires = ["setuptools==80.9.0"]
 build-backend = "setuptools.build_meta"
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
 
 [tool.setuptools.packages.find]
 where = ["src"]
 
 [tool.setuptools.package-data]
 "*" = ["py.typed"]
-
-[tool.pytest.ini_options]
-pythonpath = ["src"]
