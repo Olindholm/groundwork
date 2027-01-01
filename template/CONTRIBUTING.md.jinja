@@ -99,6 +99,28 @@ Run the type checks and the tests the same way as CI.
 mypy .
 pytest --doctest-modules
 ```
+[%- if docs %]
+
+## Documentation
+
+User documentation belongs in [docs/] only. The README is limited to a short introduction,
+installation, a minimal usage example, and links. Don't document the same thing in both.
+
+Build it with [Sphinx](https://www.sphinx-doc.org), and open `dist/html/index.html`:
+
+```sh
+sphinx-build -M html docs/ dist/
+```
+
+The documentation of all releases is published to [GitHub Pages][site] with each release. See the
+[github-pages branch][github-pages] for how, and for its limitations.
+
+<!-- Full URLs, since this file is also included in the Sphinx documentation. -->
+
+[docs/]: https://github.com/Olindholm/[[ name ]]/tree/master/docs
+[github-pages]: https://github.com/Olindholm/[[ name ]]/tree/github-pages
+[site]: https://olindholm.github.io/[[ name ]]/
+[%- endif %]
 
 ## Branches and releases
 

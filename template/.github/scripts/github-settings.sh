@@ -13,6 +13,7 @@ fi
 repo=$(gh repo view --json nameWithOwner --jq .nameWithOwner)
 echo "Applying settings for a $type project to $repo"
 package=$([ "$type" = python ] && echo true || echo false)
+docs=$(grep --quiet '^docs: true' .copier-answers.yml && echo true || echo false)
 
 # Creates or replaces the ruleset with the name in the JSON on stdin.
 ruleset() {
@@ -29,9 +30,34 @@ ruleset() {
   echo "Applied ruleset: $name"
 }
 
-# Rules for pull requests, with the only allowed way to merge them.
-pull_request_rules() {
-  jq --null-input --arg method "$1" '[
+# Lets only branches that match the patterns deploy to an environment. Patterns that are already there
+# are kept, and so are environments that allow all branches.
+environment() { # NAME PATTERN...
+  local path=repos/$repo/environments/$1 pattern policy existing
+  echo "Applying environment: $1"
+  shift
+  if ! gh api --silent "$path" 2>/dev/null; then
+    gh api --silent --method PUT "$path" --input - \
+      <<<'{"deployment_branch_policy": {"protected_branches": false, "custom_branch_policies": true}}'
+  fi
+  policy=$(gh api "$path" --jq .deployment_branch_policy.custom_branch_policies)
+  if [ "$policy" != true ]; then
+    echo "  Left as it is, since it isn't limited to branches by name"
+    return
+  fi
+  existing=$(gh api --paginate "$path/deployment-branch-policies" \
+    --jq '.branch_policies[] | select(.type == "branch") | .name')
+  for pattern in "$@"; do
+    if ! grep --quiet --line-regexp --fixed-strings -- "$pattern" <<<"$existing"; then
+      gh api --silent --method POST "$path/deployment-branch-policies" \
+        -f name="$pattern" -f type=branch
+    fi
+  done
+}
+
+# Rules for pull requests, with the only allowed way to merge them and the checks they must pass.
+pull_request_rules() { # METHOD CHECK...
+  jq --null-input '$ARGS.positional[0] as $method | [
     {type: "pull_request", parameters: {
       allowed_merge_methods: [$method],
       dismiss_stale_reviews_on_push: false,
@@ -42,13 +68,12 @@ pull_request_rules() {
     }},
     {type: "required_status_checks", parameters: {
       # 15368 is GitHub Actions.
-      required_status_checks: ["CI Passed", "Conventional Commits"
-        | {context: ., integration_id: 15368}],
+      required_status_checks: [$ARGS.positional[1:][] | {context: ., integration_id: 15368}],
       # Major Branches always have merge commits that master lacks, so it is never up to date.
       strict_required_status_checks_policy: false,
       do_not_enforce_on_create: true
     }}
-  ]'
+  ]' --args "$@"
 }
 
 # Merge commits are only for Major Branches. The rulesets below keep them away from master.
@@ -62,7 +87,7 @@ echo "Applied merge methods"
 
 master_rules='[]'
 if [ "$package" = true ]; then
-  master_rules=$(pull_request_rules squash)
+  master_rules=$(pull_request_rules squash "CI Passed" "Conventional Commits")
 fi
 jq --null-input --argjson rules "$master_rules" '{
   name: "Groundwork: master", target: "branch", enforcement: "active",
@@ -71,7 +96,7 @@ jq --null-input --argjson rules "$master_rules" '{
 }' | ruleset
 
 if [ "$package" = true ]; then
-  jq --null-input --argjson rules "$(pull_request_rules merge)" '{
+  jq --null-input --argjson rules "$(pull_request_rules merge "CI Passed" "Conventional Commits")" '{
     name: "Groundwork: Major Branches", target: "branch", enforcement: "active",
     conditions: {ref_name: {include: ["refs/heads/v[0-9]*"], exclude: []}},
     rules: ([{type: "deletion"}, {type: "non_fast_forward"}] + $rules)
@@ -81,4 +106,23 @@ if [ "$package" = true ]; then
   gh api --silent --method PUT "repos/$repo/actions/permissions/workflow" \
     -f default_workflow_permissions=read -F can_approve_pull_request_reviews=true
   echo "Allowed workflows to open pull requests"
+
+  environment pypi 'v[0-9]*'
+fi
+
+if [ "$package" = true ] && [ "$docs" = true ]; then
+  jq --null-input --argjson rules "$(pull_request_rules squash "CI Passed")" '{
+    name: "Groundwork: Documentation site", target: "branch", enforcement: "active",
+    conditions: {ref_name: {include: ["refs/heads/github-pages"], exclude: []}},
+    rules: ([{type: "deletion"}, {type: "non_fast_forward"}] + $rules)
+  }' | ruleset
+
+  method=$(gh api --silent "repos/$repo/pages" 2>/dev/null && echo PUT || echo POST)
+  gh api --silent --method "$method" "repos/$repo/pages" -f build_type=workflow
+  echo "Applied GitHub Pages"
+  environment github-pages 'v[0-9]*' github-pages
+
+  if ! gh api --silent "repos/$repo/branches/github-pages" 2>/dev/null; then
+    echo "Create the branch github-pages before the first release, as described in groundwork."
+  fi
 fi

@@ -37,6 +37,15 @@ jobs:
             exit 1
           fi
 
+      # Without it, the release can't even start.
+      - name: Verify that the documentation site has a branch
+        run: |
+          if grep --quiet '^docs: true' .copier-answers.yml &&
+            ! git rev-parse --quiet --verify origin/github-pages >/dev/null; then
+            echo "::error::Create the branch github-pages first, as described in groundwork"
+            exit 1
+          fi
+
       - name: Verify that master has passed the checks
         run: |
           conclusion=$(gh api --method GET "repos/$GITHUB_REPOSITORY/commits/$(git rev-parse HEAD)/check-runs" \
