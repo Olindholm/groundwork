@@ -6,8 +6,26 @@ import subprocess
 from pathlib import Path
 
 import pytest
+from distlib.scripts import ScriptMaker  # type: ignore[import-untyped]
 
 TEMPLATE = Path(__file__).parents[2] / "template"
+
+# A script that runs the real Git, for tests where only some programs can be found.
+FORWARD_TO_GIT = (
+    f"import subprocess, sys\nsys.exit(subprocess.call([{shutil.which('git')!r}, *sys.argv[1:]]))\n"
+)
+
+
+def make_programs(directory: Path, scripts: dict[str, str]) -> None:
+    """Creates a program for each Python script, by its name.
+
+    Windows only finds programs, and not scripts.
+    """
+    source = directory.with_name(f"{directory.name}-source")
+    source.mkdir()
+    for name, script in scripts.items():
+        (source / name).write_text(f"#!python\n{script}", encoding="utf-8")
+        ScriptMaker(str(source), str(directory)).make(name)
 
 
 class Repository:

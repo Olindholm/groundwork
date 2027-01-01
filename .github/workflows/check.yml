@@ -35,6 +35,8 @@ jobs:
             -d copyright_holder="Ada Lovelace" . ../example
           git -C ../example init
           git -C ../example add --all
+          git -C ../example -c user.name=test -c user.email=test@localhost \
+            commit --quiet --message "feat: Start"
 
       - name: Lint
         working-directory: ../example
@@ -61,7 +63,11 @@ jobs:
         if: ${{ matrix.type == 'python' }}
         working-directory: ../example
         run: |
+          sphinx-build -M html docs/ dist/ --fail-on-warning
+          grep "Unreleased" dist/html/changelog.html
+          test -z "$(git status --porcelain)"
           PACKAGE_VERSION=1.2.3 sphinx-build -M html docs/ dist/ --fail-on-warning
+          grep "v1.2.3" dist/html/changelog.html
           tar -C dist/ -czf ../docs-1.2.3.tar.gz doctrees html
 
       # Goes on a branch of its own in the same repository.
@@ -81,7 +87,7 @@ jobs:
 
   # Without uv, as in the workflows that run the script.
   release:
-    name: Test release decisions (${{ matrix.os }})
+    name: Test releases and changelog (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false

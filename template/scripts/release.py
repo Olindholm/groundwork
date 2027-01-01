@@ -58,6 +58,12 @@ def origins(messages: str) -> set[str]:
     return set(re.findall(pattern, messages, re.MULTILINE))
 
 
+def version_tags(*options: str) -> list[str]:
+    """Returns the tags of releases, such as v1.2.3, that git tag lists with these options."""
+    pattern = r"^v[0-9]+\.[0-9]+\.[0-9]+$"
+    return re.findall(pattern, git("tag", "--list", *options), re.MULTILINE)
+
+
 def parse_version(tag: str) -> tuple[int, int, int]:
     """Returns the numbers of a tag such as v1.2.3."""
     major, minor, patch = tag.removeprefix("v").split(".")
@@ -67,13 +73,27 @@ def parse_version(tag: str) -> tuple[int, int, int]:
 class Release:
     """The next release of a major version, with the changes in some commits."""
 
-    def __init__(self, major: int, commits: list[str]) -> None:
-        """Finds the changes that aren't released yet."""
+    def __init__(
+        self,
+        major: int,
+        commits: list[str],
+        tags: list[str] | None = None,
+        git_cliff: str | None = None,
+    ) -> None:
+        """Finds the changes that aren't released yet.
+
+        Args:
+            major: The major version.
+            commits: What to release.
+            tags: The releases that exist, if not all that have a tag.
+            git_cliff: The path of git-cliff, if it is installed.
+        """
         self.major = major
+        self.installed = git_cliff
 
         # The latest release of this major version or, before its first one, of the versions before
         # it.
-        tags = re.findall(r"^v[0-9]+\.[0-9]+\.[0-9]+$", git("tag", "--list"), re.MULTILINE)
+        tags = version_tags() if tags is None else tags
         earlier = [tag for tag in tags if parse_version(tag)[0] <= major]
         self.latest = max(earlier, key=parse_version, default=None)
 
@@ -105,15 +125,21 @@ class Release:
 
     def git_cliff(self, *arguments: str) -> bytes:
         """Returns what git-cliff prints about the changes."""
-        # GitHub's runners have pipx, but not uv, which is faster.
-        command = os.environ.get("GIT_CLIFF") or (
-            f"uvx git-cliff@{GIT_CLIFF_VERSION}"
-            if shutil.which("uvx")
-            else f"pipx run git-cliff=={GIT_CLIFF_VERSION}"
-        )
+        if self.installed:
+            command = [self.installed]
+        else:
+            # GitHub's runners have pipx, but not uv, which is faster.
+            command = (
+                os.environ.get("GIT_CLIFF")
+                or (
+                    f"uvx git-cliff@{GIT_CLIFF_VERSION}"
+                    if shutil.which("uvx")
+                    else f"pipx run git-cliff=={GIT_CLIFF_VERSION}"
+                )
+            ).split()
         skip = [option for commit in sorted(self.skipped) for option in ("--skip-commit", commit)]
         return subprocess.run(
-            [*command.split(), "--config", "cliff.toml", *skip, *arguments, self.range],
+            [*command, "--config", "cliff.toml", *skip, *arguments, self.range],
             check=True,
             stdout=subprocess.PIPE,
             env=os.environ | {"RUST_LOG": "error"},

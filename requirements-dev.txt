@@ -2,3 +2,7 @@
 pytest==8.4.2
 # Creates commands that also run on Windows
 distlib==0.4.0
+# Builds the changelog page, with the same versions as in template/pyproject.toml.jinja
+git-cliff==2.14.2
+myst-parser==4.0.1
+sphinx==8.1.3

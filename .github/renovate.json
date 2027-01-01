@@ -2,10 +2,20 @@
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "description": "Updates the versions that projects get from groundwork. The settings of the projects are in default.json",
   "extends": ["config:recommended"],
-  "enabledManagers": ["pep621", "pip_requirements"],
+  "enabledManagers": ["pep621", "pip_requirements", "custom.regex"],
   "pep621": {
     "managerFilePatterns": ["/^template/pyproject\\.toml\\.jinja$/"]
   },
+  "customManagers": [
+    {
+      "description": "git-cliff, when it is run without installing the development dependencies",
+      "customType": "regex",
+      "managerFilePatterns": ["/^template/scripts/release\\.py$/"],
+      "matchStrings": ["GIT_CLIFF_VERSION = \"(?<currentValue>[^\"]+)\""],
+      "depNameTemplate": "git-cliff",
+      "datasourceTemplate": "pypi"
+    }
+  ],
   "constraintsFiltering": "strict",
   "constraints": {
     "python": "3.12"
