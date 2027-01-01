@@ -56,7 +56,7 @@ _exclude:
   - "[% if type != 'python' %]release-pull-request.yml[% endif %]"
   - "[% if type != 'python' or _copier_operation == 'update' %]/src[% endif %]"
   - "[% if type != 'python' or _copier_operation == 'update' %]/tests[% endif %]"
-  - "[% if type != 'python' or not docs or _copier_operation == 'update' %]/docs[% endif %]"
+  - "[% if type != 'python' or not docs %]/docs[% endif %]"
   # Only written once, and then owned by the repository.
   - "[% if type != 'github-pages' and _copier_operation == 'update' %]README.md[% endif %]"
   - "[% if type != 'github-pages' and _copier_operation == 'update' %]pyproject.toml[% endif %]"
