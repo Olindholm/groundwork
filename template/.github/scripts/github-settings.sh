@@ -13,7 +13,6 @@ fi
 repo=$(gh repo view --json nameWithOwner --jq .nameWithOwner)
 echo "Applying settings for a $type project to $repo"
 package=$([ "$type" = python ] && echo true || echo false)
-docs=$(grep --quiet '^docs: true' .copier-answers.yml && echo true || echo false)
 
 # Creates or replaces the ruleset with the name in the JSON on stdin.
 ruleset() {
@@ -108,9 +107,7 @@ if [ "$package" = true ]; then
   echo "Allowed workflows to open pull requests"
 
   environment pypi 'v[0-9]*'
-fi
 
-if [ "$package" = true ] && [ "$docs" = true ]; then
   jq --null-input --argjson rules "$(pull_request_rules squash "CI Passed")" '{
     name: "Groundwork: Documentation site", target: "branch", enforcement: "active",
     conditions: {ref_name: {include: ["refs/heads/github-pages"], exclude: []}},
@@ -123,6 +120,7 @@ if [ "$package" = true ] && [ "$docs" = true ]; then
   environment github-pages 'v[0-9]*' github-pages
 
   if ! gh api --silent "repos/$repo/branches/github-pages" 2>/dev/null; then
-    echo "Create the branch github-pages before the first release, as described in groundwork."
+    echo "Create the branch github-pages before the first release:"
+    echo "https://github.com/Olindholm/groundwork/blob/master/docs/python.md#create-the-documentation-site"
   fi
 fi
