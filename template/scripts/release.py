@@ -23,6 +23,7 @@ COMMANDS = """commands:
 
 def git(*arguments: str) -> str:
     """Returns what Git prints."""
+    # Git needs an identity to create a merge, and CI has none.
     identity = {
         "GIT_AUTHOR_NAME": "release",
         "GIT_AUTHOR_EMAIL": "release@localhost",
@@ -77,36 +78,41 @@ class Release:
         )
         self.range = f"{self.latest}..{merge}" if self.latest else merge
 
+        entries = git("log", "-z", "--format=%H%n%B", self.range).split("\0")
+        messages = {commit: text for commit, _, text in (e.partition("\n") for e in entries)}
+
         # Leave out the originals of commits that were cherry-picked, since the copy is what gets
-        # listed.
-        self.skipped = origins(git("log", "--format=%B", merge))
+        # listed. Only those in the range, since Windows limits the length of commands.
+        self.skipped = origins(git("log", "--format=%B", merge)) & messages.keys()
 
         # Leave out copies of what is already released, such as a fix that was made on this Major
         # Branch and then copied to master.
         if self.latest:
             released = set(git("rev-list", self.latest).splitlines())
             released |= origins(git("log", "--format=%B", self.latest))
-            for entry in git("log", "-z", "--format=%H%n%B", self.range).split("\0"):
-                commit, _, message = entry.partition("\n")
-                if origins(message) & released:
-                    self.skipped.add(commit)
+            self.skipped |= {
+                commit for commit, message in messages.items() if origins(message) & released
+            }
 
-    def git_cliff(self, *arguments: str, stdout: int | None = None) -> str:
-        """Runs git-cliff on the changes, and returns what it prints if stdout is a pipe."""
+    def git_cliff(self, *arguments: str) -> bytes:
+        """Returns what git-cliff prints about the changes."""
         command = os.environ.get("GIT_CLIFF") or "pipx run git-cliff==2.14.2"
         skip = [option for commit in sorted(self.skipped) for option in ("--skip-commit", commit)]
         return subprocess.run(
             [*command.split(), "--config", "cliff.toml", *skip, *arguments, self.range],
             check=True,
-            stdout=stdout,
-            encoding="utf-8",
+            stdout=subprocess.PIPE,
             env=os.environ | {"RUST_LOG": "error"},
         ).stdout
 
     def changes(self) -> list[dict[str, Any]]:
         """Returns the commits to list, as git-cliff describes them."""
-        releases = json.loads(self.git_cliff("--context", stdout=subprocess.PIPE))
+        releases = json.loads(self.git_cliff("--context"))
         return [commit for release in releases for commit in release["commits"]]
+
+    def notes(self) -> bytes:
+        """Returns the release notes, exactly as git-cliff prints them."""
+        return self.git_cliff()
 
     def version(self) -> str | None:
         """Returns the next tag, or nothing if there is nothing to release."""
@@ -162,7 +168,7 @@ def main() -> int:
     try:
         release = Release(arguments.branch, arguments.commits)
         if arguments.command == "notes":
-            release.git_cliff()
+            sys.stdout.buffer.write(release.notes())
         elif arguments.command == "version":
             if version := release.version():
                 print(version)
