@@ -104,7 +104,8 @@ The default branch must be named `master`.
    must include `groundwork`, and have only the tools that the package needs besides those. If `dev`
    is an extra, move it there.
 3. Remove what groundwork replaces, such as other workflows that release the package, and files with
-   the version or the changelog.
+   the version or the changelog. To keep the notes of earlier versions, move them to
+   `docs/changelog.md`, as described under _Correcting release notes_ in `CONTRIBUTING.md`.
 4. Review the changes with `git diff`, and open a pull request with a title such as
    `chore: Add groundwork`. Don't merge it yet.
 5. If the package is already released,

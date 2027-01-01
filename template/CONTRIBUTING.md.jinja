@@ -111,8 +111,9 @@ Build it with [Sphinx](https://www.sphinx-doc.org), and open `dist/html/index.ht
 sphinx-build -M html docs/ dist/
 ```
 
-The changelog is made from the Git history in every build, so there is no file to update. In a
-shallow clone it is left out, and a release can't be built. Run `git fetch --unshallow` to get it.
+The changelog is made from the Git history in every build, so there is no file to update, except to
+[correct a release](#correcting-release-notes). In a shallow clone it is left out, and a release
+can't be built. Run `git fetch --unshallow` to get it.
 
 The documentation of all releases is published to [GitHub Pages][site] with each release. See the
 [github-pages branch][github-pages] for how, and for its limitations.
@@ -168,6 +169,36 @@ git fetch origin
 git switch --create release origin/master
 git merge origin/v1
 ```
+
+### Correcting release notes
+
+If the notes of a version that is already released are wrong or unclear, write that version in
+`docs/changelog.md`, and open a pull request. The section replaces the whole generated one, so
+include everything that should be shown, also the date:
+
+```markdown
+## v1.4.0
+
+_2026-01-31_
+
+### Bug Fixes
+
+- Close files after reading them (#12)
+```
+
+Everything else is still generated. Versions from before the release model was adopted have no
+generated notes, and can be added in the same way. They are shown after the generated ones.
+
+- Order the versions from newest to oldest, each only once. Each must have a tag, or be older than
+  all generated versions. Otherwise the documentation can't be built, which fails the checks.
+- Commit the change before building the documentation to look at it. Until then, the latest release
+  can still be shown as unreleased.
+- Use `docs:` in the title to release the corrected page, or `docs(repo):` to let it wait for the
+  next release. The documentation of earlier versions isn't changed.
+
+This only changes the changelog page. Edit the notes on GitHub there, if they should change too. The
+notes of future versions are always generated, so correct those by
+[choosing another title](#choosing-a-type) before merging.
 
 ### Starting a new major version
 
