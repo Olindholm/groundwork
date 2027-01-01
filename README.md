@@ -76,8 +76,8 @@ uvx copier update
 ```
 
 Changes that a project has made to the files are kept. Overlapping changes become merge conflicts.
-`README.md`, `pyproject.toml`, `src/`, `tests/` and `docs/` are only created, and never updated. On
-the `github-pages` branch, everything is updated.
+`README.md`, `pyproject.toml`, `src/` and `tests/` are only created, and never updated. On the
+`github-pages` branch, everything is updated.
 
 ## Change the standard
 
