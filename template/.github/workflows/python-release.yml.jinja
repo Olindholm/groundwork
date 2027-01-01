@@ -28,8 +28,8 @@ jobs:
       # Fails if this isn't a Major Branch, or has a breaking change that it can't release.
       - id: version
         run: |
-          .github/scripts/release.sh check "$GITHUB_REF_NAME"
-          tag=$(.github/scripts/release.sh version "$GITHUB_REF_NAME")
+          python3 scripts/release.py check "$GITHUB_REF_NAME"
+          tag=$(python3 scripts/release.py version "$GITHUB_REF_NAME")
           echo "tag=$tag" | tee -a "$GITHUB_OUTPUT"
 
   build:
@@ -85,7 +85,7 @@ jobs:
       # Also creates the tag, so that there is none if the checks or the build fail.
       - name: Create tag and release
         run: |
-          .github/scripts/release.sh notes "$GITHUB_REF_NAME" > "$RUNNER_TEMP/notes.md"
+          python3 scripts/release.py notes "$GITHUB_REF_NAME" > "$RUNNER_TEMP/notes.md"
           newest=$({ git tag --list 'v*.*.*'; echo "$TAG"; } | sort -V | tail -n 1)
           latest=$([ "$newest" = "$TAG" ] && echo true || echo false)
           gh release create "$TAG" dist/* --target "$GITHUB_SHA" --title "$TAG" \

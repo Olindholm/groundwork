@@ -1,4 +1,4 @@
-# Release notes, from the commits that .github/scripts/release.sh selects.
+# Release notes, from the commits that scripts/release.py selects.
 # https://git-cliff.org/docs/configuration
 
 [changelog]

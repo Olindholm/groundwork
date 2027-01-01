@@ -47,4 +47,4 @@ jobs:
 
       - name: Check for breaking changes
         if: ${{ github.event.pull_request.base.ref != 'master' }}
-        run: .github/scripts/release.sh check "$BASE" "$BASE_SHA" "$HEAD_SHA"
+        run: python3 scripts/release.py check "$BASE" "$BASE_SHA" "$HEAD_SHA"

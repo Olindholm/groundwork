@@ -49,7 +49,7 @@ pull request from \`$3\` to \`$2\` on GitHub. Keep the line \`(cherry picked fro
 commit, and in the description if it is to \`master\`, or the change can be released twice."
 }
 
-# What this copies, including what that was copied from. release.sh uses it to not list a change twice.
+# What this copies, including what that was copied from. release.py uses it to not list a change twice.
 origins() {
   local commits
   commits=$(git rev-list "$commit" "^$commit^1")
@@ -103,7 +103,7 @@ cherry_pick() { # BRANCH
 
   origins=$(origins)
   if [ "$branch" = master ]; then
-    # Becomes the message of the squashed commit, where release.sh looks for it.
+    # Becomes the message of the squashed commit, where release.py looks for it.
     body="Cherry-pick of $source to \`master\`.
 
 $origins"

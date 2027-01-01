@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Tests what release.sh decides, in a temporary repository. Needs jq, and pipx or GIT_CLIFF.
+# Tests what release.py decides, in a temporary repository. Needs uv, pipx or GIT_CLIFF.
 set -euo pipefail
 
 template=$(cd "$(dirname "$0")/../../../template" && pwd)
@@ -14,7 +14,7 @@ cp "$template/cliff.toml" .
 git add cliff.toml
 
 failed=0
-release() { "$template/.github/scripts/release.sh" "$@"; }
+release() { python3 "$template/scripts/release.py" "$@"; }
 commit() { git commit --quiet --allow-empty "${@/#/--message=}"; }
 fail() {
   echo "FAIL $1"
@@ -144,5 +144,24 @@ for command in version notes check; do
     echo "ok   $command fails if git-cliff does"
   fi
 done
+
+# Only with the tools that are linked here, of which these print how they were called.
+mkdir "$repo/bin"
+ln -s "$(type -P git)" "$(type -P python3)" "$repo/bin"
+fake() { # TOOL
+  # shellcheck disable=SC2016 # Expanded by the tool.
+  printf '#!/bin/sh\necho "%s $1 $2"\n' "$1" >"$repo/bin/$1"
+  chmod +x "$repo/bin/$1"
+}
+# shellcheck disable=SC2329 # Called through expect.
+release_with_fakes() { (
+  unset GIT_CLIFF
+  PATH=$repo/bin
+  release notes v2 master
+); }
+fake pipx
+expect "git-cliff through pipx without uv" "pipx run git-cliff==2.14.2" release_with_fakes
+fake uvx
+expect "git-cliff through uv" "uvx git-cliff@2.14.2 --config" release_with_fakes
 
 exit "$failed"
