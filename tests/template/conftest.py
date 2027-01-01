@@ -51,16 +51,20 @@ class Repository:
         self.git("commit", "--quiet", "--allow-empty", *messages)
         return self.git("rev-parse", "HEAD")
 
-    def copy(self, original: str, title: str) -> str:
-        """Adds a commit that says that it was cherry-picked, and returns its hash."""
-        return self.commit(title, f"(cherry picked from commit {original})")
+    def switch(self, branch: str) -> None:
+        """Checks out a branch."""
+        self.git("switch", "--quiet", branch)
+
+    def cherry_pick(self, original: str, title: str) -> str:
+        """Adds a commit with the message of a cherry-pick, and returns its hash."""
+        return self.commit(title, "Some text.", f"(cherry picked from commit {original})")
 
     def merge_release(self, branch: str, tag: str) -> None:
         """Releases what is on master from a Major Branch."""
-        self.git("switch", "--quiet", branch)
+        self.switch(branch)
         self.git("merge", "--quiet", "--no-ff", "master", "--message=Merge pull request")
         self.git("tag", tag)
-        self.git("switch", "--quiet", "master")
+        self.switch("master")
 
 
 @pytest.fixture

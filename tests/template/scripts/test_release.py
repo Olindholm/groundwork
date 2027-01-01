@@ -117,6 +117,15 @@ def test_earlier_releases_are_not_repeated(released: Repository) -> None:
     assert "- Add colors (#4)" not in lines
 
 
+def test_releases_of_earlier_versions_are_not_repeated(released: Repository) -> None:
+    released.commit("feat: Add colors (#4)")
+    released.merge_release("v1", "v1.1.0")
+    released.commit("feat!: Rename the flag (#2)")
+    lines = notes(released, "v2", "master")
+    assert "- Rename the flag (#2)" in lines
+    assert "- Add colors (#4)" not in lines
+
+
 # Breaking changes
 
 
@@ -156,8 +165,8 @@ def test_how_to_upgrade_is_in_notes(released: Repository) -> None:
 def test_backport(released: Repository) -> None:
     original = released.commit("fix: Handle empty lists (#3)")
     released.commit("feat: Add colors (#4)")
-    released.git("switch", "--quiet", "v1")
-    released.copy(original, "fix: Handle empty lists (#3)")
+    released.switch("v1")
+    released.cherry_pick(original, "fix: Handle empty lists (#3)")
     assert version(released, "v1") == "v1.0.1"
     assert "- Handle empty lists (#3)" in notes(released, "v1")
 
@@ -167,13 +176,16 @@ def test_backport(released: Repository) -> None:
     assert "- Add colors (#4)" in lines
     assert "- Handle empty lists (#3)" not in lines
 
+    released.merge_release("v1", "v1.1.0")
+    assert version(released, "v1", "master") == ""
+
 
 def test_backport_to_an_older_version_is_also_released_in_the_newest(
     two_versions: Repository,
 ) -> None:
     original = two_versions.commit("fix: Close files (#6)")
-    two_versions.git("switch", "--quiet", "v1")
-    two_versions.copy(original, "fix: Close files (#6)")
+    two_versions.switch("v1")
+    two_versions.cherry_pick(original, "fix: Close files (#6)")
     assert version(two_versions, "v1") == "v1.0.1"
 
     two_versions.git("tag", "v1.0.1")
@@ -182,13 +194,13 @@ def test_backport_to_an_older_version_is_also_released_in_the_newest(
 
 
 def test_released_fix_is_copied_to_master(two_versions: Repository) -> None:
-    two_versions.git("switch", "--quiet", "v2")
+    two_versions.switch("v2")
     original = two_versions.commit("fix: Lock files (#7)")
     assert version(two_versions, "v2") == "v2.0.1"
 
     two_versions.git("tag", "v2.0.1")
-    two_versions.git("switch", "--quiet", "master")
-    two_versions.copy(original, "fix: Lock files (#8)")
+    two_versions.switch("master")
+    two_versions.cherry_pick(original, "fix: Lock files (#8)")
     assert version(two_versions, "v2", "master") == ""
 
     two_versions.commit("feat: Add sounds (#9)")
@@ -198,25 +210,25 @@ def test_released_fix_is_copied_to_master(two_versions: Repository) -> None:
 
 
 def test_released_fix_is_copied_to_an_older_version(two_versions: Repository) -> None:
-    two_versions.git("switch", "--quiet", "v2")
+    two_versions.switch("v2")
     original = two_versions.commit("fix: Lock files (#7)")
     two_versions.git("tag", "v2.0.1")
-    two_versions.git("switch", "--quiet", "v1")
-    two_versions.copy(original, "fix: Lock files (#7)")
+    two_versions.switch("v1")
+    two_versions.cherry_pick(original, "fix: Lock files (#7)")
     assert version(two_versions, "v1") == "v1.0.1"
 
 
 def test_fix_from_an_older_version_is_copied_to_all(two_versions: Repository) -> None:
-    two_versions.git("switch", "--quiet", "v1")
+    two_versions.switch("v1")
     original = two_versions.commit("fix: Trim names (#10)")
-    two_versions.git("switch", "--quiet", "v2")
-    two_versions.copy(original, "fix: Trim names (#11)")
+    two_versions.switch("v2")
+    two_versions.cherry_pick(original, "fix: Trim names (#11)")
     assert "- Trim names (#11)" in notes(two_versions, "v2")
 
     # Neither copy is the original of the other.
     two_versions.git("tag", "v2.0.1")
-    two_versions.git("switch", "--quiet", "master")
-    two_versions.copy(original, "fix: Trim names (#12)")
+    two_versions.switch("master")
+    two_versions.cherry_pick(original, "fix: Trim names (#12)")
     two_versions.commit("feat: Add sounds (#9)")
     lines = notes(two_versions, "v2", "master")
     assert "- Add sounds (#9)" in lines
@@ -261,7 +273,6 @@ def test_git_cliff_is_run_through(
         ScriptMaker(str(source), str(target)).make(name)
 
     # Only these tools can be found.
-    released.environment.pop("GIT_CLIFF", None)
-    status, output = run(released, "notes", "v1", "master", PATH=str(target))
+    status, output = run(released, "notes", "v1", "master", PATH=str(target), GIT_CLIFF="")
     assert status == 0
     assert re.match(expected, output)
