@@ -3,13 +3,25 @@
 This is an extension of Sphinx, which docs/conf.py enables. It adds them to docs/changelog.md, in
 every build and without creating any files. Versions that are written there replace the generated
 ones.
+
+It is also a command, which prepares the correction of a release:
+
+  python scripts/changelog.py v1.4.0
+
+This adds the generated notes of that version to docs/changelog.md, for you to edit. It changes
+nothing and says why if the version is already there, isn't released, or has no generated notes.
+
+It needs the full history, all tags, and the development dependencies, but not GitHub.
 """
 
+import argparse
+import io
 import math
 import os
 import re
 import shutil
 import subprocess
+import sys
 import sysconfig
 from contextlib import chdir
 from dataclasses import dataclass
@@ -62,8 +74,8 @@ def find_release(tag: str) -> Commit:
     return commit
 
 
-def split_page(page: str) -> tuple[str, list[tuple[str, str]]]:
-    """Returns what is above the versions in the changelog page, and the section of each version.
+def find_headings(page: str) -> list[tuple[int, str]]:
+    """Returns the versions that are written in the changelog page, each after its line number.
 
     A version in a heading of another level is returned with its number signs, and isn't valid.
     """
@@ -78,7 +90,14 @@ def split_page(page: str) -> tuple[str, list[tuple[str, str]]]:
             if token.tag == "h2":
                 headings.append((start, text))
             elif re.match(r"v?[0-9]+\.[0-9]+\.[0-9]+", text):
-                headings.append((start, lines[start]))
+                headings.append((start, lines[start].strip()))
+    return headings
+
+
+def split_page(page: str) -> tuple[str, list[tuple[str, str]]]:
+    """Returns what is above the versions in the changelog page, and the section of each version."""
+    lines = page.split("\n")
+    headings = find_headings(page)
     # Each section ends where the next one starts.
     starts = [start for start, _ in headings] + [len(lines)]
     sections = [
@@ -228,6 +247,50 @@ def changelog(version: str | None, page: str) -> str:
     return f"{introduction}\n{text}"
 
 
+def add_section(page: str, version: str, section: str) -> str:
+    """Returns the changelog page with the section of a version, above all older versions.
+
+    Everything else stays the same, also the line endings.
+    """
+    lines = io.StringIO(page, newline="").readlines()
+    newline = "\r\n" if "\r\n" in page else "\n"
+    older = (
+        start
+        for start, heading in find_headings(page)
+        if parse_version(heading) < parse_version(version)
+    )
+    start = next(older, len(lines))
+    above, below = "".join(lines[:start]), "".join(lines[start:])
+    if above and not above.endswith(("\n", "\r")):
+        above += newline
+    if above and lines[start - 1].strip():
+        above += newline
+    # Commit messages can have other line endings.
+    section = re.sub(r"\r\n?|\n", newline, section)
+    return f"{above}{section}{newline if below else ''}{below}"
+
+
+def prepare_correction(version: str) -> None:
+    """Adds the generated notes of a release to the file of the changelog page."""
+    path = Path("docs", f"{PAGE}.md")
+    with path.open(encoding="utf-8", newline="") as file:
+        page = file.read()
+    if not has_history():
+        raise ExtensionError("A correction needs the full Git history.")
+    history = History(split_page(page)[1])
+    if version in history.written:
+        raise ExtensionError(f"{version} is already in docs/changelog.md.")
+    if not history.is_released(version):
+        raise ExtensionError(f"{version} isn't released, since it has no tag.")
+    if version not in history.generated:
+        reason = "since it is from before the package used groundwork"
+        raise ExtensionError(f"{version} has no generated notes, {reason}.")
+    section = history.release_section(version, history.releases[version])
+    corrected = add_section(page, version, section)
+    with path.open("w", encoding="utf-8", newline="") as file:
+        file.write(corrected)
+
+
 def add_changelog(app: Sphinx, name: str, source: list[str]) -> None:
     """Adds the changelog to its page, when Sphinx reads it."""
     if name == PAGE:
@@ -248,3 +311,32 @@ def setup(app: Sphinx) -> dict[str, bool]:
     app.connect("env-get-outdated", find_outdated)
     app.connect("source-read", add_changelog)
     return {"parallel_read_safe": True, "parallel_write_safe": True}
+
+
+def version_argument(text: str) -> str:
+    """Returns a version that is given to the command."""
+    if not re.fullmatch(VERSION_PATTERN, text):
+        raise argparse.ArgumentTypeError(f'"{text}" must be written like "v1.2.3".')
+    return text
+
+
+def main() -> int:
+    """Runs the command, and returns the exit status."""
+    parser = argparse.ArgumentParser(
+        description=__doc__,
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+    )
+    parser.add_argument("version", type=version_argument, help="such as v1.4.0")
+    arguments = parser.parse_args()
+    try:
+        with chdir(ROOT):
+            prepare_correction(arguments.version)
+    except (ExtensionError, OSError, subprocess.CalledProcessError) as error:
+        # Git and git-cliff print the details themselves.
+        print(error, file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

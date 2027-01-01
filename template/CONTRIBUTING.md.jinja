@@ -173,9 +173,16 @@ git merge origin/v1
 
 ### Correcting release notes
 
-If the notes of a version that is already released are wrong or unclear, write that version in
-`docs/changelog.md`, and open a pull request. The section replaces the whole generated one, so
-include everything that should be shown, also the date:
+If the notes of a version that is already released are wrong or unclear, add its generated notes to
+`docs/changelog.md` with this command. It needs the development dependencies and all tags, which
+`git fetch --tags` gets:
+
+```sh
+python scripts/changelog.py v1.4.0
+```
+
+Then edit the section, and open a pull request. It replaces the whole generated one, so keep
+everything that should be shown, also the date:
 
 ```markdown
 ## v1.4.0
@@ -188,10 +195,11 @@ _2026-01-31_
 ```
 
 Everything else is still generated. Versions from before the package used groundwork have no
-generated notes, and can be added in the same way. They are shown after the generated ones.
+generated notes, so write their sections by hand. They are shown after the generated ones.
 
-- Order the versions from newest to oldest, each only once. Each must have a tag, or be older than
-  all generated versions. Otherwise the documentation can't be built, which fails the checks.
+- Order the versions from newest to oldest, each only once, as the command does. Each must have a
+  tag, or be older than all generated versions. Otherwise the documentation can't be built, which
+  fails the checks.
 - Commit the change before building the documentation to look at it. Until then, the latest release
   can still be shown as unreleased.
 - Use `docs:` in the title, since the corrected page is only published with a release. The
