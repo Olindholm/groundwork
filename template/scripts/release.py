@@ -78,7 +78,7 @@ class Release:
         major: int,
         commits: list[str],
         tags: list[str] | None = None,
-        git_cliff: str | None = None,
+        git_cliff_path: str | None = None,
     ) -> None:
         """Finds the changes that aren't released yet.
 
@@ -86,10 +86,10 @@ class Release:
             major: The major version.
             commits: What to release.
             tags: The releases that exist, if not all that have a tag.
-            git_cliff: The path of git-cliff, if it is installed.
+            git_cliff_path: The git-cliff to run, instead of GIT_CLIFF, uv or pipx.
         """
         self.major = major
-        self.installed = git_cliff
+        self.git_cliff_path = git_cliff_path
 
         # The latest release of this major version or, before its first one, of the versions before
         # it.
@@ -125,8 +125,8 @@ class Release:
 
     def git_cliff(self, *arguments: str) -> bytes:
         """Returns what git-cliff prints about the changes."""
-        if self.installed:
-            command = [self.installed]
+        if self.git_cliff_path:
+            command = [self.git_cliff_path]
         else:
             # GitHub's runners have pipx, but not uv, which is faster.
             command = (
@@ -138,8 +138,10 @@ class Release:
                 )
             ).split()
         skip = [option for commit in sorted(self.skipped) for option in ("--skip-commit", commit)]
+        # Otherwise it starts new notes at each tag, also those that aren't of releases.
+        options = ["--config", "cliff.toml", "--ignore-tags", ".*", *skip, *arguments]
         return subprocess.run(
-            [*command, "--config", "cliff.toml", *skip, *arguments, self.range],
+            [*command, *options, self.range],
             check=True,
             stdout=subprocess.PIPE,
             env=os.environ | {"RUST_LOG": "error"},

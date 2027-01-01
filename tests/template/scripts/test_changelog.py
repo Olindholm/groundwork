@@ -49,7 +49,7 @@ def page(
 
 
 def today(package: Repository, date: str) -> None:
-    """Sets the date of what is committed from now on."""
+    """Sets the date of what is committed and tagged from now on."""
     package.environment["GIT_COMMITTER_DATE"] = f"{date}T12:00:00+00:00"
 
 
@@ -74,7 +74,7 @@ def test_release(package: Repository) -> None:
     package.commit("feat(cli): Add colors (#3)")
     today(package, "2026-01-03")
     package.switch("v1")
-    package.git("merge", "--quiet", "--no-ff", "master", "--message=Merge pull request")
+    package.merge("master")
     assert page(package, "1.1.0") == [
         "Changelog",
         "v1.1.0",
@@ -97,7 +97,7 @@ def release(package: Repository, version: str) -> list[str]:
     """Releases what is checked out like the release workflow, and returns the page."""
     # The tag is only created after building.
     lines = page(package, version)
-    package.git("tag", f"v{version}")
+    package.git("tag", "--annotate", f"v{version}", "--message=Release")
     return lines
 
 
@@ -122,7 +122,7 @@ def test_cherry_pick_is_listed_once(package: Repository) -> None:
     assert fix == ["Changelog", *expected]
 
     today(package, "2026-01-04")
-    package.git("merge", "--quiet", "--no-ff", "master", "--message=Merge pull request")
+    package.merge("master")
     feature = release(package, "1.1.0")
     expected = ["v1.1.0", "*2026-01-04*", "Features", "* Add colors (#3)", *expected]
     assert feature == ["Changelog", *expected]
@@ -151,7 +151,7 @@ def test_fix_released_after_a_newer_major_version(package: Repository) -> None:
 
     today(package, "2026-01-05")
     package.switch("v2")
-    package.git("merge", "--quiet", "--no-ff", "master", "--message=Merge pull request")
+    package.merge("master")
     new = release(package, "2.0.1")
     assert new == [
         "Changelog",
@@ -176,7 +176,7 @@ def test_feature_merged_into_a_major_branch_after_later_releases(package: Reposi
     package.commit("fix: Close files (#3)")
     fix = release(package, "1.0.1")
     today(package, "2026-01-04")
-    package.git("merge", "--quiet", "--no-ff", "feature", "--message=Merge pull request")
+    package.merge("feature")
     feature = release(package, "1.1.0")
     assert feature == [
         "Changelog",
@@ -186,6 +186,40 @@ def test_feature_merged_into_a_major_branch_after_later_releases(package: Reposi
     ]
     assert_same_later(package, "1.0.1", fix)
     assert_same_later(package, "1.1.0", feature)
+
+
+def test_new_major_branch_from_a_commit_that_is_older_than_the_last_release(
+    package: Repository,
+) -> None:
+    today(package, "2026-01-02")
+    original = package.commit("fix: Close files (#2)")
+    package.commit("feat!: Rename the flag (#3)")
+    today(package, "2026-01-03")
+    package.switch("v1")
+    package.cherry_pick(original, "fix: Close files (#4)")
+    release(package, "1.0.1")
+    fix = ["v1.0.1", "*2026-01-03*", "Bug Fixes", "* Close files (#4)"]
+
+    today(package, "2026-01-04")
+    package.switch("master")
+    major = release(package, "2.0.0")
+    newest = ["v2.0.0", "*2026-01-02*", "Features", "* Rename the flag (#3)"]
+    assert major == ["Changelog", *newest, *fix, *START]
+
+    today(package, "2026-01-05")
+    package.switch("v1")
+    package.commit("fix: Lock files (#5)")
+    release(package, "1.0.2")
+    assert_same_later(package, "2.0.0", major)
+
+
+def test_other_tags_change_nothing(package: Repository) -> None:
+    today(package, "2026-01-02")
+    package.commit("fix: Close files (#2)")
+    package.commit("fix: Lock files (#3)")
+    lines = release(package, "1.0.1")
+    package.git("tag", "demo", "HEAD~1")
+    assert_same_later(package, "1.0.1", lines)
 
 
 def test_releases_before_the_release_model_are_left_out(package: Repository) -> None:

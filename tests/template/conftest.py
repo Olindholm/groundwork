@@ -77,10 +77,14 @@ class Repository:
         """Adds a commit with the message of a cherry-pick, and returns its hash."""
         return self.commit(title, "Some text.", f"(cherry picked from commit {original})")
 
+    def merge(self, branch: str) -> None:
+        """Merges a pull request into the current branch, which is a Major Branch."""
+        self.git("merge", "--quiet", "--no-ff", branch, "--message=Merge pull request")
+
     def merge_release(self, branch: str, tag: str) -> None:
         """Releases what is on master from a Major Branch."""
         self.switch(branch)
-        self.git("merge", "--quiet", "--no-ff", "master", "--message=Merge pull request")
+        self.merge("master")
         self.git("tag", tag)
         self.switch("master")
 

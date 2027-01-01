@@ -4,6 +4,7 @@ This is an extension of Sphinx, which docs/conf.py enables. It adds them below w
 docs/changelog.md, in every build and without creating any files.
 """
 
+import math
 import os
 import re
 import shutil
@@ -33,61 +34,98 @@ def find_git_cliff() -> str | None:
 class Commit:
     """A commit that is released, or that the documentation is built from."""
 
-    name: str
     hash: str
-    time: int
     date: str
-
-    @classmethod
-    def find(cls, name: str) -> "Commit":
-        """Looks up a commit."""
-        hash, time, date = git("log", "-1", "--format=%H %ct %cs", name).split()
-        return cls(name, hash, int(time), date)
+    time: float
+    """When it was released or, if that is unknown, committed."""
 
 
-def find_releases() -> dict[str, Commit]:
-    """Returns the released commits by their tags, from the newest version to the oldest."""
-    tags = sorted(version_tags(), key=parse_version, reverse=True)
-    return {tag: Commit.find(f"refs/tags/{tag}") for tag in tags}
+def find_commit(name: str) -> Commit:
+    """Looks up a commit."""
+    hash, date, time = git("log", "-1", "--format=%H %cs %ct", name).split()
+    return Commit(hash, date, int(time))
 
 
-def existed(releases: dict[str, Commit], commit: Commit, version: str | None) -> list[str]:
-    """Returns the releases that existed before a commit was released as a version.
+def find_release(tag: str) -> Commit:
+    """Looks up the commit of a release."""
+    reference = f"refs/tags/{tag}"
+    commit = find_commit(reference)
+    # The release workflow creates annotated tags, which store when they were created. For others,
+    # this is the date of the commit.
+    commit.time = int(git("for-each-ref", "--format=%(creatordate:unix)", reference))
+    return commit
 
-    This only depends on the commits, so that it stays the same when there are newer releases. Git
-    doesn't store when a tag was created, so each release is as old as its commit.
-    """
-    merged = version_tags("--merged", commit.hash)
-    tags = []
-    for tag, released in releases.items():
-        if released.hash == commit.hash:
-            # Such as the last v0 and the first v1.
-            earlier = version is not None and parse_version(tag) < parse_version(version)
+
+class History:
+    """The releases of a package."""
+
+    def __init__(self) -> None:
+        """Finds all releases, from the newest version to the oldest."""
+        tags = sorted(version_tags(), key=parse_version, reverse=True)
+        self.releases = {tag: find_release(tag) for tag in tags}
+
+    def tags_before(self, commit: Commit, version: str | None) -> list[str]:
+        """Returns the releases that existed before a commit was released as a version.
+
+        This stays the same when there are newer releases.
+        """
+        merged = version_tags("--merged", commit.hash)
+        tags = []
+        for tag, release in self.releases.items():
+            if release.hash == commit.hash:
+                # Such as the last v0 and the first v1.
+                earlier = version is not None and parse_version(tag) < parse_version(version)
+            else:
+                earlier = tag in merged or release.time < commit.time
+            if earlier:
+                tags.append(tag)
+        return tags
+
+    def notes(self, major: int, commit: Commit, version: str | None) -> str:
+        """Returns the notes of a commit, as they are when a Major Branch releases it."""
+        tags = self.tags_before(commit, version)
+        text = Release(major, [commit.hash], tags, find_git_cliff()).notes().decode().strip()
+        # Below the heading of the version.
+        return re.sub("^##", "###", text, flags=re.MULTILINE) or "No notable changes."
+
+    def release_section(self, version: str, commit: Commit) -> str:
+        """Returns the section of a release."""
+        text = self.notes(parse_version(version)[0], commit, version)
+        return f"## {version}\n\n_{commit.date}_\n\n{text}\n"
+
+    def unreleased_section(self, major: int, commit: Commit) -> str:
+        """Returns the section of what isn't released yet."""
+        changed = "There are also uncommitted changes.\n\n" if git("status", "--porcelain") else ""
+        return f"## Unreleased\n\n{changed}{self.notes(major, commit, None)}\n"
+
+    def changelog(self, version: str | None) -> str:
+        """Returns the section of what is built, and of all earlier releases."""
+        commit = find_commit("HEAD")
+        if version:
+            # Everything that is released already is earlier, if this isn't released yet.
+            commit.time = self.releases[version].time if version in self.releases else math.inf
+            sections = [self.release_section(version, commit)]
+            earlier = [
+                tag
+                for tag in self.tags_before(commit, version)
+                if parse_version(tag) < parse_version(version)
+            ]
         else:
-            earlier = tag in merged or released.time < commit.time
-        if earlier:
-            tags.append(tag)
-    return tags
+            tags = self.tags_before(commit, None)
+            # What an older Major Branch releases next isn't compared to newer major versions.
+            merged = version_tags("--merged", commit.hash)
+            newest = next((tag for tag in tags if tag in merged), next(iter(tags), "v0.0.0"))
+            major = parse_version(newest)[0]
+            sections = [self.unreleased_section(major, commit)]
+            earlier = [tag for tag in tags if parse_version(tag)[0] <= major]
 
-
-def notes(releases: dict[str, Commit], major: int, commit: Commit, version: str | None) -> str:
-    """Returns the notes of a commit, as they are when it is released from a Major Branch."""
-    tags = existed(releases, commit, version)
-    text = Release(major, [commit.hash], tags, find_git_cliff()).notes().decode().strip()
-    # Below the heading of the version.
-    return re.sub("^##", "###", text, flags=re.MULTILINE) or "No notable changes."
-
-
-def release_section(releases: dict[str, Commit], version: str, commit: Commit) -> str:
-    """Returns the section of a release."""
-    text = notes(releases, parse_version(version)[0], commit, version)
-    return f"## {version}\n\n_{commit.date}_\n\n{text}\n"
-
-
-def unreleased_section(releases: dict[str, Commit], major: int, commit: Commit) -> str:
-    """Returns the section of what isn't released yet."""
-    changed = "There are also uncommitted changes.\n\n" if git("status", "--porcelain") else ""
-    return f"## Unreleased\n\n{changed}{notes(releases, major, commit, None)}\n"
+        sections += [
+            self.release_section(tag, self.releases[tag])
+            for tag in earlier
+            # Older releases are from before the release model was adopted.
+            if git("ls-tree", "--name-only", self.releases[tag].hash, "cliff.toml")
+        ]
+        return "\n".join(sections)
 
 
 def has_history() -> bool:
@@ -106,35 +144,11 @@ def changelog(version: str | None) -> str:
     Args:
         version: The release that is being built, such as 1.2.3, or nothing for other builds.
     """
-    if not has_history():
-        if version:
-            raise ExtensionError("The changelog of a release needs the full Git history.")
-        return "The changelog is missing, since this was built without the full Git history.\n"
-
-    releases = find_releases()
-    commit = Commit.find("HEAD")
+    if has_history():
+        return History().changelog(f"v{version}" if version else None)
     if version:
-        new = f"v{version}"
-        sections = [release_section(releases, new, commit)]
-        earlier = [
-            tag for tag in existed(releases, commit, new) if parse_version(tag) < parse_version(new)
-        ]
-    else:
-        tags = existed(releases, commit, None)
-        # What an older Major Branch releases next isn't compared to newer major versions.
-        merged = version_tags("--merged", commit.hash)
-        newest = next((tag for tag in tags if tag in merged), next(iter(tags), "v0.0.0"))
-        major = parse_version(newest)[0]
-        sections = [unreleased_section(releases, major, commit)]
-        earlier = [tag for tag in tags if parse_version(tag)[0] <= major]
-
-    sections += [
-        release_section(releases, tag, releases[tag])
-        for tag in earlier
-        # Older releases are from before the release model was adopted.
-        if git("ls-tree", "--name-only", releases[tag].hash, "cliff.toml")
-    ]
-    return "\n".join(sections)
+        raise ExtensionError("The changelog of a release needs the full Git history.")
+    return "The changelog is missing, since this was built without the full Git history.\n"
 
 
 def add_changelog(app: Sphinx, name: str, source: list[str]) -> None:

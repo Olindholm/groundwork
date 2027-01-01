@@ -93,7 +93,9 @@ The default branch must be named `master`.
    ```
 
    Copier asks before it replaces a file. Add `-x /docs` if the package already has Sphinx
-   documentation there.
+   documentation there. To get the changelog page, then copy `changelog.md` from
+   [the one for new packages](../template/docs), and what
+   [`conf.py`](../template/docs/conf.py.jinja) has for `SCRIPTS_DIR` and `changelog`.
 
 2. Compare `pyproject.toml` with [the one for new packages](../template/pyproject.toml.jinja). The
    version must be `"0"`, and the license the same as you chose. Copy the dependency group
