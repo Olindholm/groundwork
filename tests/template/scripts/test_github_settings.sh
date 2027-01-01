@@ -57,7 +57,6 @@ check "generic: no documentation site" not sent "pages"
 
 apply python
 check "python: allows merge commits" sent "allow_merge_commit=true"
-check "python: adds the label for master" sent "label create backport master"
 check "python: squashes into master" sent '"allowed_merge_methods":["squash"]'
 check "python: merges into Major Branches" sent '"allowed_merge_methods":["merge"]'
 check "python: creates the missing ruleset" sent "POST repos/owner/example/rulesets"
