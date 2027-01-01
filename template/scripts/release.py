@@ -1,8 +1,20 @@
 """Decides what a Major Branch releases, from the commits that it hasn't released yet.
 
-COMMIT is HEAD by default. Several are treated as if they were merged. Run this in the directory of
-cliff.toml, and with the full history, including tags. Set GIT_CLIFF to run git-cliff in another way
-than with pipx.
+What would be released if master was merged into v1:
+
+  python scripts/release.py version v1 origin/v1 origin/master
+  python scripts/release.py notes v1 origin/v1 origin/master
+  python scripts/release.py check v1 origin/v1 origin/master
+
+version  Prints the next tag, or nothing if there is nothing to release.
+notes    Prints the release notes.
+check    Fails if there are breaking changes that the Major Branch can't release, and lists them.
+
+Without commits, it uses the one that is checked out. Several are treated as if they were merged.
+Nothing is changed or released. The exit status is 0 if it succeeds, and otherwise 1 or 2.
+
+Run it from the root of the repository, with the full history and all tags. It needs Git, and uv or
+pipx to run git-cliff. To run git-cliff in another way, set GIT_CLIFF to the command.
 """
 
 import argparse
@@ -10,15 +22,12 @@ import io
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 from typing import Any
 
-COMMANDS = """commands:
-  version  Prints the next tag, or nothing if there is nothing to release.
-  notes    Prints the release notes.
-  check    Fails if there is a breaking change that the Major Branch can't release.
-"""
+GIT_CLIFF_VERSION = "2.14.2"
 
 
 def git(*arguments: str) -> str:
@@ -96,7 +105,12 @@ class Release:
 
     def git_cliff(self, *arguments: str) -> bytes:
         """Returns what git-cliff prints about the changes."""
-        command = os.environ.get("GIT_CLIFF") or "pipx run git-cliff==2.14.2"
+        # GitHub's runners have pipx, but not uv, which is faster.
+        command = os.environ.get("GIT_CLIFF") or (
+            f"uvx git-cliff@{GIT_CLIFF_VERSION}"
+            if shutil.which("uvx")
+            else f"pipx run git-cliff=={GIT_CLIFF_VERSION}"
+        )
         skip = [option for commit in sorted(self.skipped) for option in ("--skip-commit", commit)]
         return subprocess.run(
             [*command.split(), "--config", "cliff.toml", *skip, *arguments, self.range],
@@ -153,7 +167,6 @@ def main() -> int:
     """Runs a command, and returns the exit status."""
     parser = argparse.ArgumentParser(
         description=__doc__,
-        epilog=COMMANDS,
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
     parser.add_argument("command", choices=["version", "notes", "check"])

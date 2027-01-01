@@ -153,6 +153,8 @@ forgotten `!` would release a breaking change as a minor or patch version.
 A pull request from `master` to the newest Major Branch is kept up to date automatically, and shows
 the next version and its release notes. **Merge it to release.**
 
+To see them without GitHub, use `scripts/release.py`. Run it with `--help` to see how.
+
 Pull requests into Major Branches are merged with a merge commit instead of being squashed.
 Otherwise the separate changes would be lost, and Git would not know what is already released.
 
