@@ -85,7 +85,7 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - run: tests/template/scripts/test_release.sh
-      - run: tests/template/scripts/test_backport.sh
+      - run: tests/template/scripts/test_cherry_pick.sh
       - run: tests/template/scripts/test_github_settings.sh
       - run: pipx install uv
       - run: tests/template/test_license.sh

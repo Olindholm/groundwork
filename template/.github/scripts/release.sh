@@ -41,10 +41,10 @@ merge=$(GIT_AUTHOR_NAME=release GIT_AUTHOR_EMAIL=release@localhost \
   git commit-tree "$1^{tree}" "${parents[@]}" -m "Merge unreleased commits" 2>/dev/null)
 range=${latest:+$latest..}$merge
 
-# The commits that messages say they were copied from, by backport.sh or git cherry-pick -x.
+# The commits that messages say they were copied from, by cherry-pick.sh or git cherry-pick -x.
 origins() { sed -n 's/^(cherry picked from commit \([0-9a-f]\{40\}\))\r\{0,1\}$/\1/p'; }
 
-# Leave out the originals of commits that were backported, since the backport is what gets listed.
+# Leave out the originals of commits that were cherry-picked, since the copy is what gets listed.
 skip=()
 while read -r commit; do
   skip+=(--skip-commit "$commit")

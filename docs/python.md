@@ -135,7 +135,6 @@ For a package where the latest release is tagged `v1.3`, run:
 git tag v1.3.0 v1.3
 git branch v1 v1.3
 git push origin v1.3.0 v1
-gh label create "backport v1" --description "Copy this change to v1"
 ```
 
 Leave out the first line if the tag already has all three numbers, and push only the branch.
