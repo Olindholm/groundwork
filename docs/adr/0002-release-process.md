@@ -1,18 +1,12 @@
-# 1. Release process for Python packages
+# 2. Release process for Python packages
 
-**Status:** Proposed, 2027-01-02. Nothing here is built yet.
+**Status:** Proposed, 2027-01-02
 
-This describes how Python packages are versioned and released, and why. It replaces the process that
-was introduced in [#11](https://github.com/Olindholm/groundwork/pull/11).
-
-## Why change it
+This describes how Python packages are versioned and released, and why.
 
 Breaking changes should be rare, so several of them must be able to gather into one major version,
-while the current version still gets fixes.
-
-The process from #11 allows that, but calculates each version from the latest tag. A tag can be
-added or moved at any time, so the same commit can get another version later. It was also never
-written down why the process looks as it does.
+while the current version still gets fixes. It should also be certain which version a commit has,
+and what it contains.
 
 ## Overview
 
@@ -34,15 +28,14 @@ release/master        ────────●──────●───�
 
 1. **A release is reproducible.** The release commit contains its own version and changelog, so they
    are the same whenever and wherever it's built.
-2. **Output is never input.** Tags, PyPI and GitHub releases are results of a release. They never
+2. **Output is never input.** Tags and published packages are results of a release. They never
    decide a version, and neither do dates or the names of branches. They may only stop a mistake.
 3. **Commit messages decide.** The version and the changelog are generated from them. Only the text
    of the changelog may be edited.
 4. **Merging isn't releasing.** Work on `master` is released when you choose to.
 5. **Releases are never changed.** A changelog is like a printed book: mistakes are corrected in the
    next edition.
-6. **CI automates, it doesn't obfuscate.** Every step is a script that also works locally. CI being
-   down must not stop a release, and moving to another CI should be fairly simple.
+6. **Nothing depends on CI.** Every step [can be done locally](0001-ci-automates.md) too.
 
 ## Branches
 
@@ -111,18 +104,22 @@ If either answer is yes, the change is breaking. If you can't tell, treat it as 
 
 ### The package itself
 
-| Change                                                                | Breaking?                                |
-| --------------------------------------------------------------------- | ---------------------------------------- |
-| Remove or rename something public                                     | **Yes**                                  |
-| Add a required argument, or change a default that affects the result  | **Yes**                                  |
-| Raise another type of exception than documented                       | **Yes**                                  |
-| Remove something that was deprecated                                  | **Yes**, the warning doesn't change that |
-| Deprecate something, which still works                                | No, release it as `feat:`                |
-| Add a function, or an optional argument that changes nothing if unset | No, release it as `feat:`                |
-| Fix behaviour that contradicts the documentation                      | No, even if someone relied on the bug    |
-| Change something private, such as names that start with `_`           | No                                       |
-| Change the wording of messages and logs                               | No, unless documented as stable          |
-| Correct a type hint, so that a type checker finds new errors          | No, if the code still runs the same      |
+| Change                                                                                                  | Breaking?                                   |
+| ------------------------------------------------------------------------------------------------------- | ------------------------------------------- |
+| Remove or rename something public                                                                       | **Yes**                                     |
+| Add a required argument, or change a default that affects the result                                    | **Yes**                                     |
+| Raise another type of exception than documented                                                         | **Yes**                                     |
+| Remove something that was deprecated                                                                    | **Yes**, the warning doesn't change that    |
+| Deprecate something, which still works                                                                  | No, release it as `feat:`                   |
+| Add a function, or an optional argument that changes nothing if unset                                   | No, release it as `feat:`                   |
+| Fix behaviour that contradicts the documentation                                                        | No, even if someone relied on the bug       |
+| Change something private, such as names that start with `_`                                             | No                                          |
+| Change the wording of messages and logs                                                                 | No, unless documented as stable             |
+| Correct a type hint that was wrong, such as `str` to `str \| None` for something that can return `None` | No, even if a type checker finds new errors |
+| Narrow a type hint for something that worked, such as `str \| int` to `str`                             | **Yes**                                     |
+
+Type hints are part of the documentation, so they follow the same rule: correcting a mistake is a
+fix, but taking away something that worked is breaking.
 
 **Public** means documented, or importable without a leading underscore.
 
@@ -180,12 +177,13 @@ CI tests the lowest versions that are allowed, so a low minimum is safe to keep.
 
 ### Everything on a development branch
 
-The draft is a pull request that CI keeps up to date, as in the [overview](#overview). `M` is always
-needed: without it, `R` would conflict with the version that is already on the release branch.
+The draft is a pull request that is kept up to date with `master`, as in the [overview](#overview).
+`M` is always needed: without it, `R` would conflict with the version that is already on the release
+branch.
 
-CI starts the draft over when something is merged into `master`, **unless someone has pushed to
-it**. It then leaves the draft alone, and keeps one comment up to date with what is waiting.
-`/recreate` starts over, and discards the edits.
+The draft is started over when something is merged into `master`, **unless someone has pushed to
+it**. It's then left alone, with a note of what is waiting. You can still choose to start it over,
+which discards the edits.
 
 ### Only selected changes
 
@@ -215,15 +213,15 @@ It's the version on the release branch, raised by the changes that the branch la
 
 - **Every merge into a release branch is a release**, so it always raises at least the patch
   version. A change to CI on an old branch therefore releases too. That is harmless, and simpler
-  than an exception. CI doesn't open a draft for such changes alone.
+  than an exception. No draft is opened for such changes alone.
 - **The first release** works the same way. `release/master` starts at the first commit of `master`,
   with version `0`.
 
 ### Major versions
 
-A new major version must be asked for, with `/release major`. Until then, CI blocks a draft that has
-breaking changes, except on `v0`. It can't happen by merging a pull request out of habit, and there
-is time to revert a change that wasn't meant to be breaking.
+A new major version must be asked for. Until then, a draft with breaking changes can't be released,
+except on `v0`. It can't happen by merging a pull request out of habit, and there is time to revert
+a change that wasn't meant to be breaking.
 
 This is also how `v0` becomes `v1`, which needs no breaking change.
 
@@ -242,7 +240,7 @@ They are resolved once, in `M`, before the changelog is written. If the result i
 `master`, the conflict never returns. If it differs, it can return when the same line changes again.
 
 Two release pull requests that are open at once conflict in the changelog, so they can't release the
-same version. Run `/release` again on the second.
+same version. Write the release commit of the second one again.
 
 ### When something goes wrong
 
@@ -288,12 +286,11 @@ fix is only listed in the release that includes it, so the list doesn't grow ove
 
 ## Older versions
 
-Both branches are created when there is work planned for them, so a branch that exists is one that
-is maintained.
+Both branches are created when there is work planned for them.
 
 ### `release/v2`, to fix 2.x
 
-It starts at the last 2.x release. `/cherry-pick release/v2` creates it if it's missing.
+It starts at the last 2.x release. It's created the first time a fix is copied to it.
 
 ```text
 master          ──●──feat!──●──────F──
@@ -336,28 +333,19 @@ v2                └──F''──feat──feat─────●──
 Without the copied fixes, the next release from `v2` would conflict with them or bring the bug back.
 Each fix on `release/v2` adds one to copy, so this does become somewhat more work over time.
 
-## Commands
+## Steps
 
-| Comment on a pull request | Does                                                                |
-| ------------------------- | ------------------------------------------------------------------- |
-| `/release`                | Writes the version and the changelog                                |
-| `/release major`          | The same, as a new major version                                    |
-| `/recreate`               | Starts the draft over, and discards edits                           |
-| `/cherry-pick <branch>`   | Copies the change to another branch, and creates it if it's missing |
+Each step is a script, which CI runs at the right time. All of them can be run locally.
 
-Each only runs a script, which can be run locally instead.
+| Step              | What it does                                                                    |
+| ----------------- | ------------------------------------------------------------------------------- |
+| **Prepare**       | Creates the draft from the development branch, with `M`                         |
+| **Write**         | Writes the version and the changelog, as `R`. A major version is asked for here |
+| **Check**         | Checks that `R` is last, and has the right version for its changes and branch   |
+| **Publish**       | Checks again, then builds, tags and publishes the merged commit                 |
+| **Copy a change** | Copies a commit to another branch, and creates the branch if it's missing       |
 
-### What still depends on GitHub
-
-| Dependency                       | Without it                                               |
-| -------------------------------- | -------------------------------------------------------- |
-| Required checks on pull requests | An administrator can bypass them                         |
-| Publishing to PyPI               | Needs a token, instead of trusted publishing             |
-| Hosting the documentation        | Can be built, but not published                          |
-| Tests on Windows                 | Need a Windows computer                                  |
-| Testing all versions of Python   | [#38](https://github.com/Olindholm/groundwork/issues/38) |
-
-The steps for releasing without CI will be part of the documentation.
+How CI starts them is not decided here.
 
 ## Rejected options
 
@@ -365,7 +353,7 @@ The steps for releasing without CI will be part of the documentation.
 
 | Option                                    | Why not                                                                     |
 | ----------------------------------------- | --------------------------------------------------------------------------- |
-| Count from the latest tag, as today       | Tags can change, so the same commit can get another version                 |
+| Count from the latest tag                 | Tags can change, so the same commit can get another version                 |
 | Recalculate all versions from the history | Reproducible, but complicated. Old versions change if the rules do          |
 | Write the version by hand                 | Repeats what the commit messages say, and can contradict them               |
 | A separate `version.txt`                  | `pyproject.toml` already has a version                                      |
@@ -398,14 +386,13 @@ The steps for releasing without CI will be part of the documentation.
 | `prepare/master`                      | Doesn't say what it's prepared for                                       |
 | Commitizen, python-semantic-release   | git-cliff is more widely used, and can leave out specific commits        |
 | release-please                        | Appears to rely on tags and GitHub. Not tested                           |
-| A GitHub App or personal token        | Needs a secret in every repository                                       |
 
 ## Consequences
 
 ### Better
 
 - The same commit always gives the same version and changelog.
-- A release can be read, checked and made without CI or GitHub's data.
+- A release can be read, checked and made without CI.
 - All versions are released the same way.
 
 ### Worse
@@ -414,8 +401,3 @@ The steps for releasing without CI will be part of the documentation.
 - A wrong commit message gives a wrong version. The title must be checked before merging.
 - Fixes are copied to each branch, and a copy can be forgotten. The list only reminds.
 - Users who can't upgrade within a major version get no fixes.
-
-### Left for later
-
-- How PyCLI2 moves to this process.
-- Running all tests locally, [#38](https://github.com/Olindholm/groundwork/issues/38).
