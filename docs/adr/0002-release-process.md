@@ -84,7 +84,7 @@ The name of the branch only stops a mistake here. It doesn't choose the version.
 ### Why there is no `release/v2.1`
 
 Minor versions are compatible, so users of 2.1 can upgrade to 2.2 to get a fix. More branches would
-mean more copies of every fix.
+mean cherry-picking every fix to more of them.
 
 **The drawback:** a user who can't upgrade to 2.2 gets no more fixes. Our definition of a
 [breaking change](#what-is-a-breaking-change) is meant to make that rare.
@@ -191,15 +191,15 @@ To release a fix, or a correction of the changelog, without the rest of `master`
 
 ```text
 master                ──●──feat──F──
-                                 ┆ copy
+                                 ┆ cherry-pick
 fix branch                       F'──R
                                 /     \
 release/master        ─────────●───────●──
                                1.4.0   1.4.1
 ```
 
-The copy is made with `git cherry-pick -x`, which adds the line `(cherry picked from commit ...)`.
-That is how the next release knows that `F` is already released.
+`F'` is made with `git cherry-pick -x`, which adds the line `(cherry picked from commit ...)`. That
+is how the next release knows that `F` is already released.
 
 ### The version
 
@@ -269,8 +269,8 @@ for that. We keep the patch version, as with any other correction.
 
 ## Fixes in several versions
 
-A fix can start on any branch, and is copied to every other branch that has the bug. Starting on
-`master` is often natural, but nothing depends on it.
+A fix can start on any branch, and is cherry-picked to every other branch that has the bug. Starting
+on `master` is often natural, but nothing depends on it.
 
 Each release pull request lists the **fixes that are new in that release**, and the development and
 release branches **that exist** but lack them:
@@ -290,11 +290,11 @@ Both branches are created when there is work planned for them.
 
 ### `release/v2`, to fix 2.x
 
-It starts at the last 2.x release. It's created the first time a fix is copied to it.
+It starts at the last 2.x release. It's created the first time a fix is cherry-picked to it.
 
 ```text
 master          ──●──feat!──●──────F──
-                   \         \     ┆ copy
+                   \         \     ┆ cherry-pick
 release/master  ────●─────────●──  ┆
                     2.6.0     3.0.0┆
 release/v2          └──────────────F'──R──●
@@ -311,7 +311,7 @@ on `master`. From then on, all 2.x versions belong to `release/v2`, and the next
 ### `v2`, to develop 2.x
 
 This is only for larger work. It starts where `master` and `release/v2` last had the same history,
-with a copy of each fix made since:
+with each fix made since cherry-picked:
 
 ```text
 master          ──A──feat!──●──
@@ -326,24 +326,24 @@ v2                └──F''──feat──feat─────●──
 ```
 
 1. Find `A` with `git merge-base master release/v2`, and create `v2` there.
-2. Copy the commits that `release/v2` has and `A` lacks. Skip merges, release commits, and fixes
-   that `A` already has under another hash, which the `cherry picked from` lines tell.
+2. Cherry-pick the commits that `release/v2` has and `A` lacks. Skip merges, release commits, and
+   fixes that `A` already has under another hash, which the `cherry picked from` lines tell.
 3. Check with `git diff v2 release/v2`. Only the version and the changelog may differ.
 
-Without the copied fixes, the next release from `v2` would conflict with them or bring the bug back.
-Each fix on `release/v2` adds one to copy, so this does become somewhat more work over time.
+Without those fixes, the next release from `v2` would conflict with them or bring the bug back. Each
+fix on `release/v2` adds one to cherry-pick, so this does become somewhat more work over time.
 
 ## Steps
 
 Each step is a script, which CI runs at the right time. All of them can be run locally.
 
-| Step              | What it does                                                                    |
-| ----------------- | ------------------------------------------------------------------------------- |
-| **Prepare**       | Creates the draft from the development branch, with `M`                         |
-| **Write**         | Writes the version and the changelog, as `R`. A major version is asked for here |
-| **Check**         | Checks that `R` is last, and has the right version for its changes and branch   |
-| **Publish**       | Checks again, then builds, tags and publishes the merged commit                 |
-| **Copy a change** | Copies a commit to another branch, and creates the branch if it's missing       |
+| Step            | What it does                                                                    |
+| --------------- | ------------------------------------------------------------------------------- |
+| **Draft**       | Creates the release draft from the development branch, with `M`                 |
+| **Write**       | Writes the version and the changelog, as `R`. A major version is asked for here |
+| **Check**       | Checks that `R` is last, and has the right version for its changes and branch   |
+| **Publish**     | Checks again, then builds, tags and publishes the merged commit                 |
+| **Cherry-pick** | Cherry-picks a commit to another branch, and creates the branch if it's missing |
 
 How CI starts them is not decided here.
 
@@ -370,13 +370,13 @@ How CI starts them is not decided here.
 
 ### How changes move between branches
 
-| Option                                          | Why not                                                                       |
-| ----------------------------------------------- | ----------------------------------------------------------------------------- |
-| Merge release branches into `master` (git-flow) | Brings everything on the branch, and not only the fix                         |
-| Merge the same fix branch into both             | Brings unreleased work along, without a conflict, if it started from `master` |
-| Always use the files of `master` in a conflict  | Silently removes fixes that were only made on the release branch              |
-| Always fix `master` first                       | Nothing depends on the order, and the bug may not exist there                 |
-| Create `v2` from `release/v2`                   | Must then remove the version and changelog. Copying is easier to follow       |
+| Option                                          | Why not                                                                        |
+| ----------------------------------------------- | ------------------------------------------------------------------------------ |
+| Merge release branches into `master` (git-flow) | Brings everything on the branch, and not only the fix                          |
+| Merge the same fix branch into both             | Brings unreleased work along, without a conflict, if it started from `master`  |
+| Always use the files of `master` in a conflict  | Silently removes fixes that were only made on the release branch               |
+| Always fix `master` first                       | Nothing depends on the order, and the bug may not exist there                  |
+| Create `v2` from `release/v2`                   | Must then remove the version and changelog. Cherry-picking is easier to follow |
 
 ### Names and tools
 
@@ -399,5 +399,5 @@ How CI starts them is not decided here.
 
 - There are always two permanent branches, and a draft between them.
 - A wrong commit message gives a wrong version. The title must be checked before merging.
-- Fixes are copied to each branch, and a copy can be forgotten. The list only reminds.
+- Fixes are cherry-picked to each branch, and one can be forgotten. The list only reminds.
 - Users who can't upgrade within a major version get no fixes.
