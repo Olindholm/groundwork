@@ -1,7 +1,5 @@
 # 1. CI automates, it doesn't obfuscate
 
-**Status:** Proposed, 2027-01-02
-
 ## Decision
 
 **Everything that CI does should also be possible locally, with the same commands.** CI only decides

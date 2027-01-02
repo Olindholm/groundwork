@@ -1,7 +1,5 @@
 # 2. Release process for Python packages
 
-**Status:** Proposed, 2027-01-02
-
 This describes how Python packages are versioned and released, and why.
 
 Breaking changes should be rare, so several of them must be able to gather into one major version,

@@ -1,7 +1,5 @@
 # 3. Run releases on GitHub
 
-**Status:** Proposed, 2027-01-02
-
 This describes how GitHub runs the [release process](0002-release-process.md), and why. Every step
 is still a script that [can be run without GitHub Actions](0001-ci-automates.md).
 
@@ -65,6 +63,17 @@ A release also updates the draft, since the next version then changes.
 
 GitHub can't know when you have finished, so you say so. If you forget, the check fails and tells
 you what to comment.
+
+### `/release overwrite` or `/recreate`
+
+Use `/release overwrite` when the draft is right, but its changelog entry is out of date. Use
+`/recreate` to start over, or to include what has since been merged into `master`.
+
+|                                           | `/release overwrite` | `/recreate` |
+| ----------------------------------------- | -------------------- | ----------- |
+| **Your edits to the changelog entry**     | Lost                 | Lost        |
+| **Resolved conflicts, and other commits** | Kept                 | Lost        |
+| **New work on the development branch**    | Not included         | Included    |
 
 ### Why comments
 
