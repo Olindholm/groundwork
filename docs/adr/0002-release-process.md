@@ -22,7 +22,8 @@ release/master        ────────●──────●───�
 ```
 
 - `M` merges the release branch into the draft, where any conflicts are resolved.
-- `R` is the **release commit**. It writes the version and the changelog, and is always last.
+- `R` is the **release commit**. It writes the version and the changelog. Only edits to the
+  changelog may come after it.
 
 ## Principles
 
@@ -229,10 +230,26 @@ This is also how `v0` becomes `v1`, which needs no breaking change.
 
 - **It covers the history of its own commit.** `3.0.0` doesn't list `2.7.0` if that was released
   from `release/v2` afterwards.
-- **Edit it in the release pull request**, after `R` is written. CI checks that the version has an
-  entry, but not the text.
-- **Correct an older entry on the release branch**, since development branches have no changelog.
-  The correction is a release of its own, or part of the next.
+- **It can be edited before the release**, such as to correct a typo. Only `CHANGELOG.md` may change
+  after `R`, so that everything else is included in the version and the changelog. CI checks that
+  the version has an entry, but not the text.
+- **It can be corrected after the release**, as a change to the documentation. Like any other merge,
+  that is a release, with at least a new patch version. Make the correction from the release branch,
+  since development branches have no changelog.
+
+```text
+release-draft/master     M──R──R'                        R' edits the changelog of 1.5.0
+                        /        \
+release/master  ───────●──────────●───────────●──
+                       1.4.0      1.5.0       1.5.1
+                                   \         /
+fix branch                          docs────R            docs corrects the entry of 1.5.0
+```
+
+`1.5.1` gets an entry of its own, which lists the correction. The package `1.5.0` keeps the old
+text, as releases are never changed.
+
+Writing `R` again would replace `R'`, so that stops unless you ask for it.
 
 ### Conflicts
 
@@ -337,13 +354,13 @@ fix on `release/v2` adds one to cherry-pick, so this does become somewhat more w
 
 Each step is a script, which CI runs at the right time. All of them can be run locally.
 
-| Step            | What it does                                                                    |
-| --------------- | ------------------------------------------------------------------------------- |
-| **Draft**       | Creates the release draft from the development branch, with `M`                 |
-| **Write**       | Writes the version and the changelog, as `R`. A major version is asked for here |
-| **Check**       | Checks that `R` is last, and has the right version for its changes and branch   |
-| **Publish**     | Checks again, then builds, tags and publishes the merged commit                 |
-| **Cherry-pick** | Cherry-picks a commit to another branch, and creates the branch if it's missing |
+| Step            | What it does                                                                                                    |
+| --------------- | --------------------------------------------------------------------------------------------------------------- |
+| **Draft**       | Creates the release draft from the development branch, with `M`                                                 |
+| **Write**       | Writes the version and the changelog, as `R`. A major version is asked for here                                 |
+| **Check**       | Checks that only the changelog changed after `R`, and that `R` has the right version for its changes and branch |
+| **Publish**     | Checks again, then builds, tags and publishes the merged commit                                                 |
+| **Cherry-pick** | Cherry-picks a commit to another branch, and creates the branch if it's missing                                 |
 
 How CI starts them is not decided here.
 

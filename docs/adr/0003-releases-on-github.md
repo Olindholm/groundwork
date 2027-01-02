@@ -39,12 +39,13 @@ A release also updates the draft, since the next version then changes.
 
 ## Commands
 
-| Comment                | On                                 | What it does                                            |
-| ---------------------- | ---------------------------------- | ------------------------------------------------------- |
-| `/release`             | A pull request to a release branch | Writes the version and the changelog                    |
-| `/release major`       | A pull request to a release branch | The same, as the next major version                     |
-| `/recreate`            | A release draft                    | Starts over from the development branch. Edits are lost |
-| `/cherry-pick BRANCH…` | A merged pull request              | Opens a pull request with the change to each branch     |
+| Comment                | On                                 | What it does                                             |
+| ---------------------- | ---------------------------------- | -------------------------------------------------------- |
+| `/release`             | A pull request to a release branch | Writes the version and the changelog                     |
+| `/release major`       | A pull request to a release branch | The same, as the next major version                      |
+| `/release overwrite`   | A pull request to a release branch | The same, and replaces your edits to the changelog entry |
+| `/recreate`            | A release draft                    | Starts over from the development branch. Edits are lost  |
+| `/cherry-pick BRANCH…` | A merged pull request              | Opens a pull request with the change to each branch      |
 
 - **Only people with write access can use them**, as anyone can comment in a public repository.
 - **The result is a reply**, which also says how to do the same locally.
@@ -53,14 +54,14 @@ A release also updates the draft, since the next version then changes.
 
 ### When `/release` is needed
 
-| Situation                                        | What happens                                               |
-| ------------------------------------------------ | ---------------------------------------------------------- |
-| No conflicts, and not a new major version        | `R` is written automatically                               |
-| The draft has a breaking change                  | Waits for `/release major`, except on `v0`                 |
-| `v0` should become `v1`                          | `R` is written as `v0`, until you comment `/release major` |
-| The draft had conflicts, which you have resolved | Waits for `/release`                                       |
-| You made a pull request with a fix yourself      | Waits for `/release`                                       |
-| You pushed a change that gives another version   | The check fails, and asks for `/release` again             |
+| Situation                                                         | What happens                                               |
+| ----------------------------------------------------------------- | ---------------------------------------------------------- |
+| No conflicts, and not a new major version                         | `R` is written automatically                               |
+| The draft has a breaking change                                   | Waits for `/release major`, except on `v0`                 |
+| `v0` should become `v1`                                           | `R` is written as `v0`, until you comment `/release major` |
+| The draft had conflicts, which you have resolved                  | Waits for `/release`                                       |
+| You made a pull request with a fix yourself                       | Waits for `/release`                                       |
+| You pushed something else than an edit of the changelog after `R` | The check fails, and asks for `/release` again             |
 
 GitHub can't know when you have finished, so you say so. If you forget, the check fails and tells
 you what to comment.
